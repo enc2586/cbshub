@@ -17,7 +17,8 @@ import { Campaign as CampaignIcon } from '@mui/icons-material'
 import store from 'store2'
 import { CONTACT_EMAIL } from 'data/contact'
 
-const NOTICE_ID = 'notice-2026-12-music-search'
+// Bumped when the privacy policy change was added, so people who closed it see it again.
+const NOTICE_ID = 'notice-2026-12-music-search-v2'
 // Shown for two weeks after the fix ships.
 const NOTICE_UNTIL = new Date('2027-01-03T00:00:00+09:00')
 
@@ -84,6 +85,17 @@ export function NoticeContent() {
           <li>검색되지 않는 곡은 직접 입력할 수 있습니다.</li>
           <li>내 신청곡이 언제 재생될지 바로 보입니다.</li>
           <li>일부 국내 곡은 영문 제목으로 나옵니다. (예: 밤편지 → Through the Night)</li>
+        </Box>
+      </Section>
+
+      <Section title='개인정보처리방침 변경 (12월 27일부터)'>
+        <Box component='ul' sx={{ m: 0, pl: 2.5 }}>
+          <li>
+            1년 동안 접속하지 않은 계정은 그다음 달 1일에 <b>따로 알림 없이</b> 자동으로 탈퇴
+            처리됩니다. 첫 정리는 2027년 1월 1일입니다.
+          </li>
+          <li>계정을 지키려면 그 전에 한 번 로그인하면 됩니다.</li>
+          <li>오른쪽 위 프로필 → 내 정보에서 회원정보를 고치거나 직접 탈퇴할 수 있습니다.</li>
         </Box>
       </Section>
 
