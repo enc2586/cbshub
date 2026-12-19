@@ -1,0 +1,48 @@
+# Monthly cleanup promised in the privacy agreement: accounts unused for a year are deleted on
+# the 1st of the following month. See scripts/delete-inactive-accounts.mjs.
+#
+# Auth is keyless: GitHub's OIDC token is exchanged for the inactive-account-cleanup service
+# account (Firebase Auth admin + Firestore user) through the "github" workload identity pool,
+# which only accepts this repository's master branch.
+name: Delete inactive accounts
+
+on:
+  schedule:
+    - cron: '0 0 1 * *' # 09:00 KST on the 1st
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Actually delete (unchecked = dry run)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: delete-inactive-accounts
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/1078244271857/locations/global/workloadIdentityPools/github/providers/cbshub
+          service_account: inactive-account-cleanup@cbshub-76d52.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Delete accounts unused for a year
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+        run: node scripts/delete-inactive-accounts.mjs cbshub-76d52 $([ "$APPLY" = "true" ] && echo --apply)

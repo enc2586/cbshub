@@ -32,6 +32,10 @@ service cloud.firestore {
       return existsAfter(path) && getAfter(path).data.uid == request.auth.uid;
     }
 
+    function validName(name) {
+      return name is string && name.size() > 0 && name.size() <= 30;
+    }
+
     function isPermanentId(data) {
       return data.grade == 9 && data.classNo == 9 && data.numberInClass == 99;
     }
@@ -50,20 +54,23 @@ service cloud.firestore {
            'numberInClass', 'infoVersion'])
         && request.resource.data.authority == ['student']
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 30
+        && validName(request.resource.data.name)
         && request.resource.data.agreedTermsAt == request.time
         && claimedByMe(request.resource.data);
 
-      // Yearly 학적 update by the owner: only 학번 fields, backed by a fresh claim.
+      // Owner edits from the 내 정보 page and the yearly 학적 update: name, sex and 학번 only.
+      // A changed 학번 must be backed by a claim written in the same batch.
       allow update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['grade', 'classNo', 'numberInClass', 'number', 'infoVersion'])
-        && !('number' in request.resource.data)
-        && (isPermanentId(request.resource.data) == false)
-        && claimedByMe(request.resource.data);
+          .hasOnly(['name', 'sex', 'grade', 'classNo', 'numberInClass', 'number', 'infoVersion'])
+        && validName(request.resource.data.name)
+        && request.resource.data.sex is bool
+        && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['grade', 'classNo', 'numberInClass', 'infoVersion'])
+          || (!('number' in request.resource.data)
+            && isPermanentId(request.resource.data) == false
+            && claimedByMe(request.resource.data)));
 
       // Managers hand the reveilleManager role to others or take it away — nothing else,
       // and never from themselves.
@@ -75,19 +82,23 @@ service cloud.firestore {
           && 'reveilleManager' in resource.data.authority
           && !('reveilleManager' in request.resource.data.authority));
 
-      allow delete: if false;
+      // Withdrawal from the 내 정보 page. Site administrators cannot remove themselves.
+      allow delete: if signedIn()
+        && request.auth.uid == userId
+        && !('administrator' in resource.data.authority);
     }
 
-    // Duplicate-학번 check: anyone may look up one claim (it only holds a uid); nobody lists.
+    // Duplicate-학번 check: anyone may look up one claim (it only holds a uid). Listing is limited
+    // to your own claims, which withdrawal and a 학번 change release.
     match /studentIds/{claim} {
       allow get: if true;
-      allow list: if false;
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt == request.time;
       allow update: if false;
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // ---- reveille ----------------------------------------------------------------------------
