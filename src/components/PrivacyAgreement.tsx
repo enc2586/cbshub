@@ -42,7 +42,7 @@ function PrivacyAgreement() {
               <TableCell>
                 <u>탈퇴 즉시 파기</u>
                 <br />
-                (미접속 기간이 1년이 되는 달의 다음 달의 1일에 자동으로 탈퇴 처리)
+                (미접속 기간이 1년이 되는 달의 다음 달의 1일에 별도 통지 없이 자동으로 탈퇴 처리)
               </TableCell>
             </TableRow>
           </TableBody>
