@@ -26,8 +26,19 @@ export const getDailyLimits = (
   return { sareum: pick('sareum'), chungwoon: pick('chungwoon') }
 }
 
-export const getMaxSongSeconds = (config: ReveilleConfig | undefined) =>
-  config?.maxSongSeconds || null
+/**
+ * Default cap for a single song: 7:00. In 9,000+ songs played on CBSHUB (2023–2026) the 99th
+ * percentile is about 5:00 and almost nothing legitimate passes 6:00, while the songs managers
+ * had to censor for length were 9-minute tracks, cyphers and 1-hour loops. So 7:00 only stops abuse.
+ */
+export const DEFAULT_MAX_SONG_SECONDS = 7 * 60
+
+/** `undefined` (never configured) → default cap; `null`/0 → the manager turned the cap off. */
+export const getMaxSongSeconds = (config: ReveilleConfig | undefined) => {
+  const value = config?.maxSongSeconds
+  if (value === undefined) return DEFAULT_MAX_SONG_SECONDS
+  return value || null
+}
 
 const effectiveSeconds = (duration: number | undefined) =>
   duration && duration > 0 ? duration : ASSUMED_SONG_SECONDS

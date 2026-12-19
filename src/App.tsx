@@ -25,14 +25,8 @@ const SignOut = React.lazy(() => import('pages/SignOut'))
 const AboutPrivacy = React.lazy(() => import('pages/AboutPrivacy'))
 const LowAuthority = React.lazy(() => import('pages/LowAuthority'))
 const Introduction = React.lazy(() => import('pages/Introduction'))
-const Workflow = React.lazy(() => import('pages/Workflow'))
 const ReveilleManagement = React.lazy(() => import('pages/ReveilleManage'))
-const BooksManage = React.lazy(() => import('pages/BooksManage'))
-const Books = React.lazy(() => import('pages/Books'))
 const ReveilleIntroduction = React.lazy(() => import('pages/ReveilleIntroduction'))
-const WorkflowIntroduction = React.lazy(() => import('pages/WorkflowIntroduction'))
-const BookIntroduction = React.lazy(() => import('pages/BooksIntroduction'))
-const BookInfo = React.lazy(() => import('features/books').then((m) => ({ default: m.BookInfo })))
 
 function App() {
   const [isDarkTheme, setIsDarkTheme] = React.useState<boolean | undefined>(true)
@@ -78,24 +72,12 @@ function App() {
                 <Route path='introduction'>
                   <Route path='' element={<Introduction />} />
                   <Route path='reveille' element={<ReveilleIntroduction />} />
-                  <Route path='workflow' element={<WorkflowIntroduction />} />
-                  <Route path='book' element={<BookIntroduction />} />
                 </Route>
 
                 <Route path='reveille' element={<AuthRequired />}>
                   <Route path='' element={<Reveille />} />
                   <Route element={<AuthRequired authority={['reveilleManager']} />}>
                     <Route path='manage' element={<ReveilleManagement />} />
-                  </Route>
-                </Route>
-                <Route path='workflow' element={<AuthRequired />}>
-                  <Route path='' element={<Workflow />} />
-                </Route>
-                <Route path='book'>
-                  <Route path='' element={<Books />} />
-                  <Route path='id/:bookId' element={<BookInfo />} />
-                  <Route element={<AuthRequired authority={['teacher']} />}>
-                    <Route path='manage' element={<BooksManage />} />
                   </Route>
                 </Route>
                 <Route path={'test'} element={<AuthRequired authority={['administrator']} />}>

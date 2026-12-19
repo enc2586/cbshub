@@ -5,6 +5,7 @@ import {
   estimateDayFor,
   formatDuration,
   getDailyLimits,
+  getMaxSongSeconds,
   groupByDay,
   parseDuration,
   scheduleQueue,
@@ -130,5 +131,21 @@ describe('durations', () => {
       seconds: 150,
       unknown: 1,
     })
+  })
+})
+
+describe('getMaxSongSeconds', () => {
+  const base = {
+    bannedUsers: {},
+    maxReveilleApplies: { default: 5 },
+    playsPerDay: { sareum: 5, chungwoon: 5 },
+  }
+  it('defaults to 7:00 when never configured', () => {
+    expect(getMaxSongSeconds(base as ReveilleConfig)).toBe(420)
+    expect(getMaxSongSeconds(undefined)).toBe(420)
+  })
+  it('respects an explicit value or an explicit off', () => {
+    expect(getMaxSongSeconds({ ...base, maxSongSeconds: 300 } as ReveilleConfig)).toBe(300)
+    expect(getMaxSongSeconds({ ...base, maxSongSeconds: null } as ReveilleConfig)).toBeNull()
   })
 })

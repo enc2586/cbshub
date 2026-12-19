@@ -24,8 +24,8 @@ describe('needsYearlyUpdate', () => {
     expect(needsYearlyUpdate({ ...student }, 2026)).toBe(true)
     expect(needsYearlyUpdate({ ...student, infoVersion: 2026 }, 2026)).toBe(false)
   })
-  it('skips teachers, administrators and 9999', () => {
-    expect(needsYearlyUpdate({ authority: ['teacher'] }, 2026)).toBe(false)
+  it('skips non-students, administrators and 9999', () => {
+    expect(needsYearlyUpdate({ authority: [] }, 2026)).toBe(false)
     expect(needsYearlyUpdate({ ...student, authority: ['student', 'administrator'] }, 2026)).toBe(
       false,
     )

@@ -99,7 +99,6 @@ function SignUp() {
         classNo: studentId.classNo,
         numberInClass: studentId.numberInClass,
         sex: values.sex,
-        reveillesApplied: 0,
         agreedTermsAt: serverTimestamp(),
         infoVersion,
       }

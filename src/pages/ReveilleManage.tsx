@@ -60,6 +60,7 @@ import {
   formatDuration,
   getDailyLimits,
   getMaxSongSeconds,
+  DEFAULT_MAX_SONG_SECONDS,
   groupByDay,
   groupSummary,
   parseDuration,
@@ -769,7 +770,7 @@ function SettingsDialog({
     chungwoon: toDraft({ songs: 5, minutes: null }),
   })
   const [maxOn, setMaxOn] = React.useState(false)
-  const [maxText, setMaxText] = React.useState('6:00')
+  const [maxText, setMaxText] = React.useState(formatDuration(DEFAULT_MAX_SONG_SECONDS))
 
   React.useEffect(() => {
     if (!open) return
@@ -778,7 +779,7 @@ function SettingsDialog({
     setMaxApplies(config.maxReveilleApplies.default)
     setLimits({ sareum: toDraft(current.sareum), chungwoon: toDraft(current.chungwoon) })
     setMaxOn(Boolean(max))
-    setMaxText(formatDuration(max ?? 360))
+    setMaxText(formatDuration(max ?? DEFAULT_MAX_SONG_SECONDS))
   }, [open, config])
 
   const parsed = {

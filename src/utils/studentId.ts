@@ -55,7 +55,7 @@ export const needsYearlyUpdate = (
   user: StoredStudent & { authority: string[]; infoVersion?: number },
   requiredInfoVersion: number,
 ) => {
-  if (!user.authority.includes('student')) return false // teachers etc. have no 학번
+  if (!user.authority.includes('student')) return false // non-student accounts have no 학번
   if (user.authority.includes('administrator')) return false
   if (formatStudentId(user) === PERMANENT_STUDENT_ID) return false
   // Accounts created before infoVersion existed count as outdated.
