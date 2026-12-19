@@ -17,6 +17,7 @@ on:
         default: false
 
 permissions:
+  actions: write # keep-alive below
   contents: read
   id-token: write
 
@@ -28,6 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # GitHub disables schedules in public repos after 60 days without repository activity.
+      # Re-enabling the workflow through the API resets that timer, and this runs every month,
+      # so the schedule never lapses. No commits are needed.
+      - name: Keep the schedule alive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/delete-inactive-accounts.yml/enable"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

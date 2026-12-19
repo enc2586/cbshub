@@ -87,4 +87,4 @@ GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token) QUOTA_PROJECT=cbshub-76d52
   node scripts/delete-inactive-accounts.mjs cbshub-76d52 --now=2027-01-01
 ```
 
-공개 저장소의 예약 workflow는 저장소에 60일 동안 활동이 없으면 GitHub이 꺼 버립니다. 메일이 오면 Actions 탭에서 다시 켜 주세요.
+공개 저장소의 예약 workflow는 저장소에 60일 동안 활동이 없으면 GitHub이 끕니다. 이 workflow는 실행할 때마다 API로 자신을 다시 활성화해 그 타이머를 초기화하므로, 매달 돌기만 하면 꺼지지 않습니다.
