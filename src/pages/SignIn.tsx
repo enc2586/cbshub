@@ -73,9 +73,13 @@ function SignIn() {
     }
 
   return (
-    <Stack alignItems='center'>
+    <Stack sx={{
+      alignItems: 'center'
+    }}>
       <Paper sx={{ width: '400px' }}>
-        <Stack alignItems='center'>
+        <Stack sx={{
+          alignItems: 'center'
+        }}>
           <Stack spacing={1} sx={{ p: 2, width: '300px' }}>
             {/* <BadgeIcon fontSize='large' /> */}
 
@@ -85,7 +89,12 @@ function SignIn() {
             <Divider />
             {accountLocked ? <Alert severity='error'>계정이 일시적으로 잠겼습니다</Alert> : null}
 
-            <Stack direction='row' alignItems='center' sx={{ width: '100%' }}>
+            <Stack
+              direction='row'
+              sx={{
+                alignItems: 'center',
+                width: '100%'
+              }}>
               <AccountCircleIcon sx={{ color: 'action.active', mt: 2, mr: 1 }} />
               <form
                 onSubmit={(e) => {
@@ -104,7 +113,12 @@ function SignIn() {
                 />
               </form>
             </Stack>
-            <Stack direction='row' alignItems='center' sx={{ width: '100%' }}>
+            <Stack
+              direction='row'
+              sx={{
+                alignItems: 'center',
+                width: '100%'
+              }}>
               <PasswordIcon sx={{ color: 'action.active', mt: 2, mr: 1 }} />
 
               <form
@@ -133,8 +147,10 @@ function SignIn() {
             </Button>
             <Stack
               direction='row'
-              justifyContent='space-between'
               divider={<Divider orientation='vertical' flexItem />}
+              sx={{
+                justifyContent: 'space-between'
+              }}
             >
               <Button onClick={() => navigate('/signup')} sx={{ width: '50%' }}>
                 신규 가입
@@ -147,7 +163,7 @@ function SignIn() {
         </Stack>
       </Paper>
     </Stack>
-  )
+  );
 }
 
 export default SignIn

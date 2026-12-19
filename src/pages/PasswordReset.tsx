@@ -39,9 +39,15 @@ function PasswordReset() {
   const [isEmailSent, setEmailSent] = React.useState(false)
 
   return (
-    <Stack alignItems='center'>
+    <Stack sx={{
+      alignItems: 'center'
+    }}>
       <Paper sx={{ width: '400px' }}>
-        <Stack alignItems='center' sx={{ width: 'inherit' }}>
+        <Stack
+          sx={{
+            alignItems: 'center',
+            width: 'inherit'
+          }}>
           <Stack spacing={1} sx={{ p: 5, width: '80%' }}>
             <Typography variant='h4' align='center'>
               패스워드 재설정
@@ -78,7 +84,7 @@ function PasswordReset() {
         </Stack>
       </Paper>
     </Stack>
-  )
+  );
 }
 
 export default PasswordReset

@@ -241,10 +241,14 @@ function Workflow() {
   return (
     <Box>
       <Grid container spacing={2}>
-        <Grid item xs={12} md={6}>
+        <Grid
+          size={{
+            xs: 12,
+            md: 6
+          }}>
           <Paper sx={{ p: 2 }}>
             <Stack spacing={2}>
-              <Stack direction='row' alignItems='center' justifyContent='space-between'>
+              <Stack direction='row' sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                 <Stack direction='row' spacing={1}>
                   <Typography variant='h5'>특별실 신청 예약</Typography>
 
@@ -260,7 +264,7 @@ function Workflow() {
                     <Typography
                       component={Link}
                       onClick={() => setIsExemptionOpen(true)}
-                      fontSize='12px'
+                      sx={{ fontSize: '12px' }}
                     >
                       면책조항
                     </Typography>
@@ -295,9 +299,13 @@ function Workflow() {
                           교실과 지도교사를 선택해주세요. 화살표를 클릭해 목록 중에서 찾거나 빈칸을
                           클릭해 검색할 수 있어요.
                         </Typography>
-                        <Box m={-1}>
+                        <Box sx={{ m: -1 }}>
                           <Grid container spacing={1}>
-                            <Grid item xs={12} sm={6}>
+                            <Grid
+                              size={{
+                                xs: 12,
+                                sm: 6
+                              }}>
                               <Autocomplete
                                 options={classrooms}
                                 value={classroom}
@@ -312,7 +320,11 @@ function Workflow() {
                                 )}
                               />
                             </Grid>
-                            <Grid item xs={12} sm={6}>
+                            <Grid
+                              size={{
+                                xs: 12,
+                                sm: 6
+                              }}>
                               <Autocomplete
                                 options={teachers}
                                 value={teacher}
@@ -330,7 +342,7 @@ function Workflow() {
                           </Grid>
                         </Box>
                       </Stack>
-                      <Stack direction='row' justifyContent='flex-end' spacing={1}>
+                      <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end' }}>
                         <Button
                           variant='contained'
                           disabled={applyStep !== 0 || !teacher || !classroom}
@@ -399,7 +411,7 @@ function Workflow() {
                           </TableBody>
                         </Table>
                       </TableContainer>
-                      <Stack direction='row' justifyContent='flex-end' spacing={1}>
+                      <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end' }}>
                         <Button onClick={() => setApplyStep(applyStep - 1)}>이전</Button>
                         <Button
                           variant='contained'
@@ -432,18 +444,28 @@ function Workflow() {
                       {selfServiceCredential ? (
                         <Stack direction='row' spacing={1}>
                           <Grid container spacing={1}>
-                            <Grid item xs={12} sm={6}>
+                            <Grid
+                              size={{
+                                xs: 12,
+                                sm: 6
+                              }}>
                               <TextField
                                 variant='outlined'
                                 size='small'
                                 label='아이디'
                                 value={selfServiceCredential ? selfServiceCredential.id : null}
-                                InputProps={{
-                                  readOnly: true,
+                                slotProps={{
+                                  input: {
+                                    readOnly: true,
+                                  }
                                 }}
                               />
                             </Grid>
-                            <Grid item xs={12} sm={6}>
+                            <Grid
+                              size={{
+                                xs: 12,
+                                sm: 6
+                              }}>
                               <TextField
                                 variant='outlined'
                                 size='small'
@@ -452,8 +474,10 @@ function Workflow() {
                                 value={
                                   selfServiceCredential ? selfServiceCredential.password : null
                                 }
-                                InputProps={{
-                                  readOnly: true,
+                                slotProps={{
+                                  input: {
+                                    readOnly: true,
+                                  }
                                 }}
                               />
                             </Grid>
@@ -471,7 +495,7 @@ function Workflow() {
                           학생관리시스템 로그인 정보 추가
                         </Button>
                       )}
-                      <Stack direction='row' justifyContent='flex-end' spacing={1}>
+                      <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end' }}>
                         <Button onClick={() => setApplyStep(applyStep - 1)}>이전</Button>
                         <Button
                           variant='contained'
@@ -488,17 +512,21 @@ function Workflow() {
             </Stack>
           </Paper>
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid
+          size={{
+            xs: 12,
+            md: 6
+          }}>
           <Paper sx={{ p: 2 }}>
             <Stack spacing={2}>
-              <Stack direction='row' alignItems='center' justifyContent='space-between'>
+              <Stack direction='row' sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography variant='h5'>신청 내역 일람</Typography>
                 <BotStateChip botState={botState} />
               </Stack>
               <Typography color='text.secondary'>평일 13시에 신청됩니다</Typography>
               {Object.keys(workflows).length > 0 ? null : (
                 <Paper sx={{ p: 2 }}>
-                  <Stack justifyContent='center' alignItems='center' sx={{ height: '300px' }}>
+                  <Stack sx={{ justifyContent: 'center', alignItems: 'center', height: '300px' }}>
                     <SubjectIcon fontSize='large' sx={{ color: 'text.secondary' }} />
                     <Typography color='text.secondary'>비어 있어요</Typography>
                   </Stack>
@@ -508,7 +536,7 @@ function Workflow() {
                 return (
                   <Card sx={{ p: 2 }} key={id}>
                     <Stack spacing={1}>
-                      <Stack direction='row' justifyContent='space-between'>
+                      <Stack direction='row' sx={{ justifyContent: 'space-between' }}>
                         <Typography
                           variant='h6'
                           color={workflows[id].title.length > 0 ? undefined : 'text.secondary'}
@@ -694,7 +722,7 @@ function Workflow() {
         </DialogActions>
       </Dialog>
     </Box>
-  )
+  );
 }
 
 function BotStateChip({ botState }: { botState: BotState }) {

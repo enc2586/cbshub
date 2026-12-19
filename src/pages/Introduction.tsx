@@ -11,11 +11,13 @@ function Introduction() {
 
   return (
     <Grid container spacing={2}>
-      <Grid item xs={12}>
+      <Grid size={12}>
         <Paper sx={{ p: 2 }}>
           <Stack spacing={4}>
             <Stack spacing={2}>
-              <Stack direction='row' justifyContent='space-between'>
+              <Stack direction='row' sx={{
+                justifyContent: 'space-between'
+              }}>
                 <Typography variant='h5'>서비스 소개</Typography>
 
                 <Button
@@ -31,7 +33,9 @@ function Introduction() {
                 </Button>
               </Stack>
               <Box sx={{ backgroundColor: 'black', p: 1, pl: 2, borderRadius: 1 }}>
-                <Stack direction='row' alignItems='center'>
+                <Stack direction='row' sx={{
+                  alignItems: 'center'
+                }}>
                   <DirectionsRunSharpIcon sx={{ mr: 1, color: 'white' }} />
                   {/* <Typography
                     variant='h6'
@@ -84,9 +88,11 @@ function Introduction() {
                 하여 알아보실 수 있습니다.
               </Typography>
             </Stack>
-            <Box m={-1}>
+            <Box sx={{
+              m: -1
+            }}>
               <Grid container columns={{ xs: 1, sm: 2, md: 3, xl: 4 }} spacing={1}>
-                <Grid item xs={1}>
+                <Grid size={1}>
                   <Button
                     size='large'
                     variant='outlined'
@@ -98,7 +104,7 @@ function Introduction() {
                     기상음악에 대해
                   </Button>
                 </Grid>
-                <Grid item xs={1}>
+                <Grid size={1}>
                   <Button
                     size='large'
                     variant='outlined'
@@ -110,7 +116,7 @@ function Introduction() {
                     (구)특별실 신청 예약에 대해
                   </Button>
                 </Grid>
-                <Grid item xs={1}>
+                <Grid size={1}>
                   <Button
                     size='large'
                     variant='outlined'
@@ -128,7 +134,7 @@ function Introduction() {
         </Paper>
       </Grid>
     </Grid>
-  )
+  );
 }
 
 export default Introduction

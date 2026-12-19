@@ -15,14 +15,19 @@ function SubjectBox({
   return (
     <Paper sx={{ ...sx, p: 2 }}>
       <Stack spacing={2}>
-        <Stack direction='row' alignItems='center' justifyContent='space-between'>
+        <Stack
+          direction='row'
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}>
           <Typography variant='h5'>{title}</Typography>
           {adornment}
         </Stack>
         {children}
       </Stack>
     </Paper>
-  )
+  );
 }
 
 export default SubjectBox

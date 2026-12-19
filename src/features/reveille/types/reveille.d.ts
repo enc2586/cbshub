@@ -1,4 +1,15 @@
-export type SearchedMusic = { name: string; artist: string; [key: string]: any }
+import { Timestamp } from 'firebase/firestore'
+
+export type SearchedMusic = {
+  id: string
+  name: string
+  artist: string
+  album?: string
+  artworkUrl?: string
+  durationMs?: number
+  /** true when the student typed the song in by hand instead of picking a search result */
+  manual?: boolean
+}
 
 export type QueuedMusic = {
   id: string

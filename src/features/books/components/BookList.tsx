@@ -27,6 +27,7 @@ import {
   GridToolbarExport,
   GridToolbarFilterButton,
 } from '@mui/x-data-grid'
+import { koKR as dataGridKoKR } from '@mui/x-data-grid/locales'
 import {
   AddBox as AddBoxIcon,
   DeleteForever as DeleteForeverIcon,
@@ -327,6 +328,7 @@ function BookList() {
   return (
     <Box sx={{ height: '500px' }}>
       <DataGrid
+        localeText={dataGridKoKR.components.MuiDataGrid.defaultProps.localeText}
         rows={booksList}
         columns={columns}
         rowHeight={25}

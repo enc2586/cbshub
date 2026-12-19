@@ -15,8 +15,14 @@ function Books() {
   const navigate = useNavigate()
   return (
     <Box>
-      <Grid container justifyContent='center'>
-        <Grid item md={6} xs={12}>
+      <Grid container sx={{
+        justifyContent: 'center'
+      }}>
+        <Grid
+          size={{
+            md: 6,
+            xs: 12
+          }}>
           <Stack spacing={2}>
             <Button
               size='large'
@@ -32,7 +38,12 @@ function Books() {
             </Button>
             <SubjectBox title='정보도서 대출'>
               <Stack spacing={2}>
-                <Stack sx={{ width: 'inherit' }} alignItems='center' spacing={1}>
+                <Stack
+                  spacing={1}
+                  sx={{
+                    alignItems: 'center',
+                    width: 'inherit'
+                  }}>
                   <img
                     src={qrImage}
                     style={{ width: '100%', maxWidth: '500px', borderRadius: '10px' }}
@@ -68,7 +79,7 @@ function Books() {
         </Grid>
       </Grid>
     </Box>
-  )
+  );
 }
 
 export default Books

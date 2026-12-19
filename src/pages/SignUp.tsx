@@ -256,9 +256,13 @@ function SignUp() {
   }
 
   return (
-    <Stack alignItems='center'>
+    <Stack sx={{
+      alignItems: 'center'
+    }}>
       <Paper sx={{ width: '400px' }}>
-        <Stack alignItems='center'>
+        <Stack sx={{
+          alignItems: 'center'
+        }}>
           <Stack spacing={1} sx={{ p: 5 }}>
             <Typography variant='h4' align='center'>
               신규 가입
@@ -335,7 +339,7 @@ function SignUp() {
         </DialogActions>
       </Dialog>
     </Stack>
-  )
+  );
 }
 
 export default SignUp

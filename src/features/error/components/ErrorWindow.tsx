@@ -25,9 +25,16 @@ function ErrorWindow({
         <Typography variant='h4'>{title}</Typography>
         {primaryAdornment}
         {image ? (
-          <Stack sx={{ width: 'inherit' }} alignItems='center' spacing={1}>
+          <Stack
+            spacing={1}
+            sx={{
+              alignItems: 'center',
+              width: 'inherit'
+            }}>
             <img src={image} style={{ width: '100%', maxWidth: '700px', borderRadius: '10px' }} />
-            {imageCaption ? <Typography color='text.secondary'>{imageCaption}</Typography> : null}
+            {imageCaption ? <Typography sx={{
+              color: 'text.secondary'
+            }}>{imageCaption}</Typography> : null}
           </Stack>
         ) : null}
         {secondaryAdornment}
@@ -39,7 +46,7 @@ function ErrorWindow({
         </Stack>
       </Stack>
     </Paper>
-  )
+  );
 }
 
 export default ErrorWindow

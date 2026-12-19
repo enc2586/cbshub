@@ -25,8 +25,13 @@ function BookInfo() {
   const bookData = useBook(bookId)
 
   return bookData === undefined ? (
-    <Grid container sx={{ width: '100%' }} justifyContent='center'>
-      <Grid item sx={{ maxWidth: '100%', width: '400px' }}>
+    <Grid
+      container
+      sx={{
+        justifyContent: 'center',
+        width: '100%'
+      }}>
+      <Grid sx={{ maxWidth: '100%', width: '400px' }}>
         <SubjectBox title='도서 검색중...'>
           <Stack spacing={2}>
             <Player
@@ -43,7 +48,9 @@ function BookInfo() {
     <ErrorWindow
       title='책을 찾지 못했어요'
       primaryAdornment={
-        <Stack direction='row' alignItems='center' spacing={1}>
+        <Stack direction='row' spacing={1} sx={{
+          alignItems: 'center'
+        }}>
           <Paper sx={{ p: 0.5 }}>
             <Typography>
               <b>id: {bookId}</b>
@@ -54,12 +61,19 @@ function BookInfo() {
       }
     />
   ) : (
-    <Grid container sx={{ width: '100%' }} justifyContent='center'>
-      <Grid item sx={{ maxWidth: '100%', width: '500px' }}>
+    <Grid
+      container
+      sx={{
+        justifyContent: 'center',
+        width: '100%'
+      }}>
+      <Grid sx={{ maxWidth: '100%', width: '500px' }}>
         <SubjectBox title={bookData.title}>
           <Stack spacing={2}>
             <Paper sx={{ backgroundColor: 'secondaryBackground.main', p: 1 }} elevation={0}>
-              <Stack direction='row' alignItems='center' spacing={1}>
+              <Stack direction='row' spacing={1} sx={{
+                alignItems: 'center'
+              }}>
                 {' '}
                 <StatusIcon
                   fontSize='small'
@@ -105,7 +119,9 @@ function BookInfo() {
               ) : null}
               {user ? null : <LoginToContinueButton variant='contained' />}
             </Stack>
-            <Stack direction='row' justifyContent='space-between'>
+            <Stack direction='row' sx={{
+              justifyContent: 'space-between'
+            }}>
               <Button variant='outlined' onClick={() => () => navigate(-1)}>
                 뒤로가기
               </Button>
@@ -180,7 +196,7 @@ function BookInfo() {
         </SubjectBox>
       </Grid>
     </Grid>
-  )
+  );
 }
 
 export default BookInfo

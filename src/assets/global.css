@@ -6,4 +6,8 @@
 
 body {
   margin: 0;
+  /* Break Korean text between words, not in the middle of a word. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
 }

@@ -13,7 +13,7 @@ function useUserData() {
       setUserData(user)
     } else {
       const userRef = doc(db, 'user', user.uid)
-      onSnapshot(userRef, (doc) => {
+      return onSnapshot(userRef, (doc) => {
         const userData = doc.data() as UserData
         setUserData(userData)
       })
