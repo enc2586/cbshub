@@ -1,10 +1,5 @@
 # cbshub
 
-### 중요 공지
-- 2025년 7월에 eduset과 통합 예정입니다.
-- eduset은 비공개 레포로, 코드를 보실 수 없습니다😥
-- 코드는 더 이상 유지보수되지 않습니다.
-
 [![visit cbshub](https://img.shields.io/badge/visit-cbshub-purple.svg?style=flat-square)](https://cbshub.pages.dev)
 
 충북과학고등학교의 편리한 기상음악 신청을 위해 2022년 4월경부터 개시된 서비스입니다.
@@ -66,6 +61,6 @@ REACT_APP_measurementId=...
 | `npm run build` | 타입 체크 후 `build/`에 프로덕션 빌드 (Cloudflare Pages 출력 폴더 그대로) |
 | `npm test` | 단위·컴포넌트 테스트 (Vitest) |
 | `npm run lint` | ESLint |
-| `npx vite --config dev/vite.preview.config.ts` | 로그인 없이 가짜 데이터로 기상음악 화면 미리보기 (http://localhost:3100, Firebase 읽기/쓰기 없음) |
+| `npm run dev:test` | 테스트용 Firebase 프로젝트(cbshub-development)에 붙여 개발 서버 실행. `.env.devproject.local`에 그 프로젝트의 웹 설정 필요 |
 
 Vite + React 19 + MUI 9 + Firebase로 구성되어 있습니다.

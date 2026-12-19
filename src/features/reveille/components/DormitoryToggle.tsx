@@ -2,6 +2,11 @@ import { ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { Dormitory } from 'types/dormitories'
 
 export const dormitoryNames: Record<Dormitory, string> = { chungwoon: '청운', sareum: '사름' }
+/** Full names for sentences: "사름학사 기상음악으로 신청할까요?" */
+export const dormitoryFullNames: Record<Dormitory, string> = {
+  chungwoon: '청운학사',
+  sareum: '사름학사',
+}
 
 function DormitoryToggle({
   value,

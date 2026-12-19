@@ -20,6 +20,8 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
+  FormControlLabel,
+  InputAdornment,
   Paper,
   Slider,
   Stack,
@@ -34,6 +36,7 @@ import {
   ArrowBack as ArrowBackIcon,
   ContentCopy as ContentCopyIcon,
   FlashOn as FlashOnIcon,
+  ManageAccountsOutlined as ManagersIcon,
   QueueMusic as QueueMusicIcon,
   Settings as SettingsIcon,
   TaskAlt as TaskAltIcon,
@@ -42,19 +45,29 @@ import toast from 'react-hot-toast'
 import {
   doc,
   FieldValue,
-  increment,
   serverTimestamp,
   Timestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
 
-import { useUserData } from 'features/authentication'
+import { useAuth, useUserData } from 'features/authentication'
 import { DormitoryToggle, useReveilleConfig, useReveilleQueue } from 'features/reveille'
 import { getDefaultDormitory } from 'features/reveille/utils/dormitory'
-import { dayLabel, groupByDay, scheduleQueue } from 'features/reveille/utils/schedule'
+import {
+  dayLabel,
+  describeLimit,
+  formatDuration,
+  getDailyLimits,
+  getMaxSongSeconds,
+  groupByDay,
+  groupSummary,
+  parseDuration,
+  scheduleQueue,
+} from 'features/reveille/utils/schedule'
+import ManagersDialog from 'features/reveille/components/ManagersDialog'
 import { EmptyState, ListSkeleton } from 'features/reveille/components/QueueList'
-import { QueuedMusic, ReveilleConfig } from 'features/reveille/types/reveille'
+import { DailyLimit, QueuedMusic, ReveilleConfig } from 'features/reveille/types/reveille'
 import { db } from 'services/firestore'
 import { Dormitory } from 'types/dormitories'
 
@@ -74,8 +87,14 @@ const defaultConfig: ReveilleConfig = {
 }
 
 const musicLabel = (music: QueuedMusic) => `${music.title} · ${music.artist}`
+const musicLine = (music: QueuedMusic) =>
+  music.duration ? `${musicLabel(music)} (${formatDuration(music.duration)})` : musicLabel(music)
 
-/** Moves the given queue items to `played` (or `censored`) in one batch — same writes as before. */
+/**
+ * Moves the given queue items to `played` (or `censored`) in one batch.
+ * (The old per-user `reveillesApplied` decrement is gone: nothing read it, it was never
+ * incremented, and it made the whole batch fail when an applicant's account was deleted.)
+ */
 async function moveQueueItems(
   dormitory: Dormitory,
   items: QueuedMusic[],
@@ -88,7 +107,6 @@ async function moveQueueItems(
     const { id, ...data } = item
     batch.set(doc(db, 'reveille', dormitory, target, id), { ...data, ...extra })
     batch.delete(doc(db, 'reveille', dormitory, 'queue', id))
-    batch.update(doc(db, 'user', item.user), { reveillesApplied: increment(-1) })
   }
   if (banUntil) {
     const updateData: { [k: string]: FieldValue | Timestamp } = {}
@@ -104,6 +122,7 @@ function ReveilleManagement() {
   const navigate = useNavigate()
   const theme = useTheme()
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'))
+  const user = useAuth()
   const userData = useUserData()
   const liveConfig = useReveilleConfig()
   const config = liveConfig ?? defaultConfig
@@ -116,9 +135,10 @@ function ReveilleManagement() {
   }, [userData])
 
   const queue = queueState.data[dormitory]
-  const playsPerDay = config.playsPerDay[dormitory]
-  const scheduled = React.useMemo(() => scheduleQueue(queue, playsPerDay), [queue, playsPerDay])
-  const nextBatch = scheduled.slice(0, playsPerDay)
+  const limit = getDailyLimits(liveConfig)[dormitory]
+  const maxSongSeconds = getMaxSongSeconds(liveConfig)
+  const scheduled = React.useMemo(() => scheduleQueue(queue, limit), [queue, limit])
+  const nextBatch = scheduled.filter((music) => music.day === 0)
   const isAdmin = Boolean(userData?.authority.includes('administrator'))
 
   // Selection is tracked by document id, so live updates never shift what is selected.
@@ -134,7 +154,9 @@ function ReveilleManagement() {
       return next
     })
 
-  const [dialog, setDialog] = React.useState<null | 'played' | 'censor' | 'settings'>(null)
+  const [dialog, setDialog] = React.useState<null | 'played' | 'censor' | 'settings' | 'managers'>(
+    null,
+  )
   const [dialogItems, setDialogItems] = React.useState<QueuedMusic[]>([])
   const [busy, setBusy] = React.useState(false)
 
@@ -210,14 +232,21 @@ function ReveilleManagement() {
     }
   }
 
-  const saveConfig = async (next: ReveilleConfig) => {
+  const saveConfig = async (next: SettingsValues) => {
     setDialog(null)
     setBusy(true)
+    // Older cached clients only read playsPerDay; keep it roughly in sync.
+    const legacyCount = (l: DailyLimit) => l.songs ?? Math.max(1, Math.round((l.minutes ?? 20) / 4))
     try {
       // Only touch the settings fields, so bans written meanwhile are never overwritten.
       await updateDoc(doc(db, 'reveille', 'configuration'), {
-        maxReveilleApplies: next.maxReveilleApplies,
-        playsPerDay: next.playsPerDay,
+        'maxReveilleApplies.default': next.maxApplies,
+        dailyLimit: next.dailyLimit,
+        playsPerDay: {
+          sareum: legacyCount(next.dailyLimit.sareum),
+          chungwoon: legacyCount(next.dailyLimit.chungwoon),
+        },
+        maxSongSeconds: next.maxSongSeconds,
       })
       toast.success('설정을 업데이트했어요')
     } catch {
@@ -254,6 +283,11 @@ function ReveilleManagement() {
                 setDormitory(next)
               }}
             />
+            <Tooltip title='관리자'>
+              <IconButton aria-label='관리자' onClick={() => setDialog('managers')}>
+                <ManagersIcon />
+              </IconButton>
+            </Tooltip>
             <Tooltip title='설정'>
               <IconButton aria-label='설정' onClick={() => setDialog('settings')}>
                 <SettingsIcon />
@@ -263,7 +297,10 @@ function ReveilleManagement() {
         </Stack>
         <Stack direction='row' spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
           <Chip size='small' label={`대기 ${queue.length}곡`} />
-          <Chip size='small' label={`하루 ${playsPerDay}곡 재생`} />
+          <Chip size='small' label={`하루 ${describeLimit(limit)}`} />
+          {maxSongSeconds && (
+            <Chip size='small' label={`곡 길이 ${formatDuration(maxSongSeconds)} 이하`} />
+          )}
           <Chip size='small' label={`1인 신청 상한 ${config.maxReveilleApplies.default}곡`} />
         </Stack>
       </Paper>
@@ -277,13 +314,18 @@ function ReveilleManagement() {
         >
           <Box sx={{ minWidth: 0 }}>
             <Typography variant='h6' component='h2'>
-              다음 기상곡 {nextBatch.length}곡
+              {dayLabel(0)}
             </Typography>
+            {nextBatch.length > 0 && (
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                {groupSummary(nextBatch)}
+              </Typography>
+            )}
             {nextBatch.length > 0 ? (
               <Box component='ol' sx={{ m: 0, mt: 0.5, pl: 2.5, color: 'text.secondary' }}>
                 {nextBatch.map((music) => (
                   <Typography component='li' variant='body2' key={music.id} noWrap>
-                    {musicLabel(music)}
+                    {musicLine(music)}
                   </Typography>
                 ))}
               </Box>
@@ -394,7 +436,7 @@ function ReveilleManagement() {
                         variant='caption'
                         sx={{ color: 'text.secondary' }}
                       >
-                        {items.length}곡
+                        {groupSummary(items)}
                       </Typography>
                     </ListSubheader>
                     {items.map((music) => (
@@ -414,11 +456,13 @@ function ReveilleManagement() {
                           </ListItemIcon>
                           <ListItemText
                             primary={musicLabel(music)}
-                            secondary={
-                              isAdmin
-                                ? `${music.userName} · ${appliedFormatter.format(music.appliedOn)}`
-                                : appliedFormatter.format(music.appliedOn)
-                            }
+                            secondary={[
+                              music.duration ? formatDuration(music.duration) : null,
+                              isAdmin ? music.userName : null,
+                              appliedFormatter.format(music.appliedOn),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                             slotProps={{ primary: { sx: { fontWeight: 600 } } }}
                           />
                         </ListItemButton>
@@ -474,6 +518,13 @@ function ReveilleManagement() {
         onClose={() => setDialog(null)}
         onSave={saveConfig}
       />
+      {user && (
+        <ManagersDialog
+          open={dialog === 'managers'}
+          currentUid={user.uid}
+          onClose={() => setDialog(null)}
+        />
+      )}
       <Backdrop open={busy} sx={{ color: '#fff', zIndex: (t) => t.zIndex.drawer + 1 }}>
         <CircularProgress color='inherit' />
       </Backdrop>
@@ -536,7 +587,7 @@ function MusicListPreview({ items }: { items: QueuedMusic[] }) {
     <Paper variant='outlined' sx={{ p: 1.5, maxHeight: 240, overflowY: 'auto' }}>
       {items.map((item) => (
         <Typography key={item.id} variant='body2'>
-          {musicLabel(item)}
+          {musicLine(item)}
         </Typography>
       ))}
     </Paper>
@@ -662,11 +713,42 @@ function CensorDialog({
   )
 }
 
-const musicMarks = [
+const applyMarks = [
   { value: 1, label: '1곡' },
   { value: 5, label: '5곡' },
   { value: 10, label: '10곡' },
 ]
+
+type SettingsValues = {
+  maxApplies: number
+  dailyLimit: Record<Dormitory, DailyLimit>
+  maxSongSeconds: number | null
+}
+
+type LimitDraft = { songsOn: boolean; songs: string; minutesOn: boolean; minutes: string }
+
+const toDraft = (limit: DailyLimit): LimitDraft => ({
+  songsOn: Boolean(limit.songs),
+  songs: String(limit.songs ?? 5),
+  minutesOn: Boolean(limit.minutes),
+  minutes: String(limit.minutes ?? 20),
+})
+
+const positiveInt = (value: string) => {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 && n <= 999 ? n : null
+}
+
+const fromDraft = (draft: LimitDraft): DailyLimit | null => {
+  const songs = draft.songsOn ? positiveInt(draft.songs) : null
+  const minutes = draft.minutesOn ? positiveInt(draft.minutes) : null
+  if (draft.songsOn && songs === null) return null
+  if (draft.minutesOn && minutes === null) return null
+  if (songs === null && minutes === null) return null
+  return { songs, minutes }
+}
+
+const dormitoryLabels: Record<Dormitory, string> = { sareum: '사름학사', chungwoon: '청운학사' }
 
 function SettingsDialog({
   open,
@@ -677,64 +759,192 @@ function SettingsDialog({
   open: boolean
   config: ReveilleConfig
   onClose: () => void
-  onSave: (config: ReveilleConfig) => void
+  onSave: (values: SettingsValues) => void
 }) {
-  const [draft, setDraft] = React.useState(config)
+  const theme = useTheme()
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'))
+  const [maxApplies, setMaxApplies] = React.useState(5)
+  const [limits, setLimits] = React.useState<Record<Dormitory, LimitDraft>>({
+    sareum: toDraft({ songs: 5, minutes: null }),
+    chungwoon: toDraft({ songs: 5, minutes: null }),
+  })
+  const [maxOn, setMaxOn] = React.useState(false)
+  const [maxText, setMaxText] = React.useState('6:00')
+
   React.useEffect(() => {
-    if (open) setDraft(config)
+    if (!open) return
+    const current = getDailyLimits(config)
+    const max = getMaxSongSeconds(config)
+    setMaxApplies(config.maxReveilleApplies.default)
+    setLimits({ sareum: toDraft(current.sareum), chungwoon: toDraft(current.chungwoon) })
+    setMaxOn(Boolean(max))
+    setMaxText(formatDuration(max ?? 360))
   }, [open, config])
 
-  const row = (label: string, value: number, onChange: (v: number) => void) => (
-    <Stack direction='row' spacing={2} sx={{ alignItems: 'center' }}>
-      <Typography sx={{ width: 40, fontWeight: 700, flexShrink: 0 }}>{label}</Typography>
-      <Slider
-        value={value}
-        onChange={(_, v) => onChange(Number(v))}
-        step={1}
-        marks={musicMarks}
-        valueLabelDisplay='auto'
-        min={1}
-        max={10}
-      />
-    </Stack>
-  )
+  const parsed = {
+    sareum: fromDraft(limits.sareum),
+    chungwoon: fromDraft(limits.chungwoon),
+  }
+  const maxSeconds = maxOn ? parseDuration(maxText) : null
+  const maxValid = !maxOn || (maxSeconds !== null && maxSeconds >= 60)
+  const valid = parsed.sareum !== null && parsed.chungwoon !== null && maxValid
+
+  const update = (dorm: Dormitory, patch: Partial<LimitDraft>) =>
+    setLimits((prev) => ({ ...prev, [dorm]: { ...prev[dorm], ...patch } }))
+
+  const limitRow = (dorm: Dormitory) => {
+    const draft = limits[dorm]
+    const invalid = parsed[dorm] === null
+    return (
+      <Box key={dorm}>
+        <Typography sx={{ fontWeight: 700, mb: 0.5 }}>{dormitoryLabels[dorm]}</Typography>
+        <Stack spacing={1}>
+          <LimitField
+            label='곡 수'
+            unit='곡'
+            checked={draft.songsOn}
+            value={draft.songs}
+            onToggle={(songsOn) => update(dorm, { songsOn })}
+            onChange={(songs) => update(dorm, { songs })}
+            error={draft.songsOn && positiveInt(draft.songs) === null}
+          />
+          <LimitField
+            label='총 길이'
+            unit='분'
+            checked={draft.minutesOn}
+            value={draft.minutes}
+            onToggle={(minutesOn) => update(dorm, { minutesOn })}
+            onChange={(minutes) => update(dorm, { minutes })}
+            error={draft.minutesOn && positiveInt(draft.minutes) === null}
+          />
+          {invalid && !draft.songsOn && !draft.minutesOn && (
+            <Typography variant='caption' sx={{ color: 'error.main' }}>
+              기준을 하나 이상 골라주세요.
+            </Typography>
+          )}
+        </Stack>
+      </Box>
+    )
+  }
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth='xs'>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth='xs' fullScreen={isPhone}>
       <DialogTitle>기상음악 설정</DialogTitle>
-      <DialogContent>
-        <Stack spacing={3} sx={{ pt: 1 }}>
+      <DialogContent dividers>
+        <Stack spacing={3}>
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 1 }}>
               1인 신청 상한
             </Typography>
-            {row('전체', draft.maxReveilleApplies.default, (v) =>
-              setDraft({
-                ...draft,
-                maxReveilleApplies: { ...draft.maxReveilleApplies, default: v },
-              }),
-            )}
+            <Box sx={{ px: 1 }}>
+              <Slider
+                value={maxApplies}
+                onChange={(_, v) => setMaxApplies(Number(v))}
+                step={1}
+                marks={applyMarks}
+                valueLabelDisplay='auto'
+                min={1}
+                max={10}
+              />
+            </Box>
           </Box>
+
+          <Box>
+            <Typography variant='subtitle2'>하루 재생량</Typography>
+            <Typography
+              variant='caption'
+              sx={{ display: 'block', color: 'text.secondary', mb: 1.5 }}
+            >
+              둘 다 켜면 먼저 닿는 기준까지 재생해요. 길이를 모르는 곡은 4분으로 계산해요.
+            </Typography>
+            <Stack spacing={2}>{(['sareum', 'chungwoon'] as Dormitory[]).map(limitRow)}</Stack>
+          </Box>
+
           <Box>
             <Typography variant='subtitle2' sx={{ mb: 1 }}>
-              하루 재생 곡 수
+              곡 길이 상한
             </Typography>
-            {row('사름', draft.playsPerDay.sareum, (v) =>
-              setDraft({ ...draft, playsPerDay: { ...draft.playsPerDay, sareum: v } }),
-            )}
-            {row('청운', draft.playsPerDay.chungwoon, (v) =>
-              setDraft({ ...draft, playsPerDay: { ...draft.playsPerDay, chungwoon: v } }),
-            )}
+            <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <Checkbox
+                checked={maxOn}
+                onChange={(e) => setMaxOn(e.target.checked)}
+                slotProps={{ input: { 'aria-label': '곡 길이 상한 사용' } }}
+                sx={{ ml: -1 }}
+              />
+              <TextField
+                size='small'
+                value={maxText}
+                onChange={(e) => setMaxText(e.target.value)}
+                disabled={!maxOn}
+                error={!maxValid}
+                placeholder='6:00'
+                sx={{ width: 96 }}
+                slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': '곡 길이 상한' } }}
+              />
+              <Typography variant='body2' sx={{ color: maxOn ? 'text.primary' : 'text.disabled' }}>
+                보다 긴 곡은 신청 불가
+              </Typography>
+            </Stack>
           </Box>
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>취소</Button>
-        <Button variant='contained' onClick={() => onSave(draft)}>
+        <Button
+          variant='contained'
+          disabled={!valid}
+          onClick={() =>
+            onSave({
+              maxApplies,
+              dailyLimit: { sareum: parsed.sareum!, chungwoon: parsed.chungwoon! },
+              maxSongSeconds: maxOn ? maxSeconds : null,
+            })
+          }
+        >
           설정 적용
         </Button>
       </DialogActions>
     </Dialog>
+  )
+}
+
+function LimitField({
+  label,
+  unit,
+  checked,
+  value,
+  error,
+  onToggle,
+  onChange,
+}: {
+  label: string
+  unit: string
+  checked: boolean
+  value: string
+  error: boolean
+  onToggle: (checked: boolean) => void
+  onChange: (value: string) => void
+}) {
+  return (
+    <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+      <FormControlLabel
+        control={<Checkbox checked={checked} onChange={(e) => onToggle(e.target.checked)} />}
+        label={label}
+        sx={{ width: 110, flexShrink: 0, mr: 0 }}
+      />
+      <TextField
+        size='small'
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        disabled={!checked}
+        error={error}
+        sx={{ width: 110 }}
+        slotProps={{
+          htmlInput: { inputMode: 'numeric', 'aria-label': `${label} (${unit})` },
+          input: { endAdornment: <InputAdornment position='end'>{unit}</InputAdornment> },
+        }}
+      />
+    </Stack>
   )
 }
 

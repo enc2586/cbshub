@@ -9,6 +9,8 @@ export type UserData = {
   grade: number
   classNo: number
   numberInClass: number
+  /** legacy field written by the old 학적 update form; see utils/studentId */
+  number?: number
   reveillesApplied: number
   selfServiceCredential?: {
     id: string

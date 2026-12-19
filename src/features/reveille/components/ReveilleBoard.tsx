@@ -24,10 +24,22 @@ import {
 } from '@mui/icons-material'
 
 import { Dormitory } from 'types/dormitories'
-import { CensoredMusic, PlayedMusic, QueuedMusic, SearchedMusic } from '../types/reveille'
+import {
+  CensoredMusic,
+  DailyLimit,
+  PlayedMusic,
+  QueuedMusic,
+  SearchedMusic,
+} from '../types/reveille'
 import { isSameMusic } from '../services/musicSearch'
-import { ScheduledMusic, dayShortLabel, scheduleQueue } from '../utils/schedule'
-import DormitoryToggle, { dormitoryNames } from './DormitoryToggle'
+import {
+  ScheduledMusic,
+  dayShortLabel,
+  describeLimit,
+  estimateDayFor,
+  scheduleQueue,
+} from '../utils/schedule'
+import DormitoryToggle, { dormitoryFullNames, dormitoryNames } from './DormitoryToggle'
 import MusicSearch, { MusicSearchHandle } from './MusicSearch'
 import ApplyDialog from './ApplyDialog'
 import ManualEntryDialog from './ManualEntryDialog'
@@ -43,7 +55,8 @@ export type ReveilleBoardProps = {
   played: ByDormitory<PlayedMusic>
   censored: ByDormitory<CensoredMusic>
   loading?: { queue?: boolean; played?: boolean; censored?: boolean }
-  playsPerDay: Record<Dormitory, number>
+  limits: Record<Dormitory, DailyLimit>
+  maxSongSeconds?: number | null
   currentUid?: string
   maxApplies: number
   banDueDate: Date | null
@@ -71,7 +84,8 @@ function ReveilleBoard({
   played,
   censored,
   loading = {},
-  playsPerDay,
+  limits,
+  maxSongSeconds,
   currentUid,
   maxApplies,
   banDueDate,
@@ -92,25 +106,29 @@ function ReveilleBoard({
   const [manualTitle, setManualTitle] = React.useState('')
 
   const scheduled = React.useMemo(
-    () => scheduleQueue(queues[dormitory], playsPerDay[dormitory]),
-    [queues, dormitory, playsPerDay],
+    () => scheduleQueue(queues[dormitory], limits[dormitory]),
+    [queues, dormitory, limits],
   )
 
   // Applies count across both dormitories (same rule as before).
   const myQueued = React.useMemo(() => {
     if (!currentUid) return []
     return (Object.keys(queues) as Dormitory[]).flatMap((dorm) =>
-      scheduleQueue(queues[dorm], playsPerDay[dorm])
+      scheduleQueue(queues[dorm], limits[dorm])
         .filter((music) => music.user === currentUid)
         .map((music) => ({ ...music, dormitory: dorm })),
     )
-  }, [queues, playsPerDay, currentUid])
+  }, [queues, limits, currentUid])
 
   const remaining = Math.max(0, maxApplies - myQueued.length)
   const duplicate = selected
     ? scheduled.find((m) => isSameMusic({ name: m.title, artist: m.artist }, selected))
     : undefined
-  const estimatedDay = Math.floor(scheduled.length / Math.max(1, playsPerDay[dormitory]))
+  const estimatedDay = estimateDayFor(
+    queues[dormitory],
+    limits[dormitory],
+    selected?.durationMs ? Math.round(selected.durationMs / 1000) : undefined,
+  )
 
   const handleConfirm = async (music: SearchedMusic) => {
     await onApply(dormitory, music)
@@ -182,7 +200,7 @@ function ReveilleBoard({
             </List>
           ) : (
             <Typography variant='body2' sx={{ color: 'text.secondary', mt: 1 }}>
-              아직 신청한 곡이 없어요. 아래에서 검색해 신청해보세요.
+              신청한 곡이 없어요.
             </Typography>
           )}
         </Box>
@@ -225,6 +243,7 @@ function ReveilleBoard({
           ref={searchRef}
           search={search}
           fillHeight={isDesktop}
+          maxSongSeconds={maxSongSeconds}
           onSelect={setSelected}
           onManualEntry={(title) => {
             setManualTitle(title)
@@ -268,7 +287,7 @@ function ReveilleBoard({
             variant='caption'
             sx={{ display: 'block', px: 2, pt: 1.5, pb: 0.5, color: 'text.secondary' }}
           >
-            하루 {playsPerDay[dormitory]}곡 재생 기준 예상 순서예요. 신청 순서대로 재생돼요.
+            하루 {describeLimit(limits[dormitory])} 기준 예상 · 매일 07:00 재생
           </Typography>
           <QueueList
             scheduled={scheduled}
@@ -313,7 +332,8 @@ function ReveilleBoard({
 
       <ApplyDialog
         music={selected}
-        dormitoryName={dormitoryNames[dormitory]}
+        dormitoryName={dormitoryFullNames[dormitory]}
+        maxSongSeconds={maxSongSeconds}
         remaining={remaining}
         maxApplies={maxApplies}
         estimatedDay={estimatedDay}

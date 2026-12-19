@@ -1,5 +1,5 @@
 import ReveilleBoard from './components/ReveilleBoard'
-import DormitoryToggle, { dormitoryNames } from './components/DormitoryToggle'
+import DormitoryToggle, { dormitoryFullNames, dormitoryNames } from './components/DormitoryToggle'
 import useReveilleQueue from './hooks/useReveilleQueue'
 import useReveillePlayed from './hooks/useReveillePlayed'
 import useReveilleCensored from './hooks/useReveilleCensored'
@@ -9,6 +9,7 @@ export {
   ReveilleBoard,
   DormitoryToggle,
   dormitoryNames,
+  dormitoryFullNames,
   useReveilleQueue,
   useReveillePlayed,
   useReveilleCensored,

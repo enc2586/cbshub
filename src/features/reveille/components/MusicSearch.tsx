@@ -24,6 +24,7 @@ import {
 
 import { SearchedMusic } from '../types/reveille'
 import { searchMusic as defaultSearchMusic } from '../services/musicSearch'
+import { formatDuration } from '../utils/schedule'
 import MusicArtwork from './MusicArtwork'
 
 type SearchState =
@@ -41,10 +42,12 @@ type Props = {
   search?: (query: string, signal?: AbortSignal) => Promise<SearchedMusic[]>
   /** Desktop sidebar: shrink to the available height and scroll the results inside. */
   fillHeight?: boolean
+  /** Songs longer than this (seconds) are marked as not applicable. */
+  maxSongSeconds?: number | null
 }
 
 const MusicSearch = React.forwardRef<MusicSearchHandle, Props>(function MusicSearch(
-  { onSelect, onManualEntry, search = defaultSearchMusic, fillHeight },
+  { onSelect, onManualEntry, search = defaultSearchMusic, fillHeight, maxSongSeconds },
   ref,
 ) {
   const [query, setQuery] = React.useState('')
@@ -159,8 +162,6 @@ const MusicSearch = React.forwardRef<MusicSearchHandle, Props>(function MusicSea
         {state.status === 'idle' && (
           <Typography variant='body2' sx={{ color: 'text.secondary', px: 1, py: 0.5 }}>
             예) <b>아이유 밤편지</b>, <b>day6 welcome to the show</b>
-            <br />
-            일부 국내 곡은 영문 제목으로 나올 수 있어요. 검색이 안 되면 직접 입력해주세요.
           </Typography>
         )}
 
@@ -204,23 +205,41 @@ const MusicSearch = React.forwardRef<MusicSearchHandle, Props>(function MusicSea
 
         {state.status === 'success' && state.results.length > 0 && (
           <List dense disablePadding aria-label='검색 결과'>
-            {state.results.map((music) => (
-              <ListItemButton
-                key={music.id}
-                onClick={() => onSelect(music)}
-                sx={{ borderRadius: 1.5, px: 1, gap: 1.5 }}
-              >
-                <MusicArtwork src={music.artworkUrl} />
-                <ListItemText
-                  primary={music.name}
-                  secondary={music.album ? `${music.artist} · ${music.album}` : music.artist}
-                  slotProps={{
-                    primary: { noWrap: true, sx: { fontWeight: 600 } },
-                    secondary: { noWrap: true },
-                  }}
-                />
-              </ListItemButton>
-            ))}
+            {state.results.map((music) => {
+              const seconds = music.durationMs ? Math.round(music.durationMs / 1000) : null
+              const tooLong = Boolean(maxSongSeconds && seconds && seconds > maxSongSeconds)
+              return (
+                <ListItemButton
+                  key={music.id}
+                  onClick={() => onSelect(music)}
+                  sx={{ borderRadius: 1.5, px: 1, gap: 1.5 }}
+                >
+                  <MusicArtwork src={music.artworkUrl} />
+                  <ListItemText
+                    primary={music.name}
+                    secondary={music.album ? `${music.artist} · ${music.album}` : music.artist}
+                    slotProps={{
+                      primary: { noWrap: true, sx: { fontWeight: 600 } },
+                      secondary: { noWrap: true },
+                    }}
+                    sx={tooLong ? { opacity: 0.6 } : undefined}
+                  />
+                  {seconds && (
+                    <Typography
+                      variant='caption'
+                      sx={{
+                        flexShrink: 0,
+                        fontVariantNumeric: 'tabular-nums',
+                        color: tooLong ? 'error.main' : 'text.secondary',
+                        fontWeight: tooLong ? 700 : 400,
+                      }}
+                    >
+                      {formatDuration(seconds)}
+                    </Typography>
+                  )}
+                </ListItemButton>
+              )
+            })}
           </List>
         )}
       </Box>

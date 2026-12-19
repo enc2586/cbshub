@@ -24,6 +24,7 @@ function Footer() {
           <Stack
             direction='row'
             spacing={2}
+            useFlexGap
             sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}
           >
             <Link

@@ -13,7 +13,14 @@ import {
 import { useAuth, useUserData } from 'features/authentication'
 import { getDefaultDormitory } from 'features/reveille/utils/dormitory'
 import { applyReveille, isBanned, removeReveille } from 'features/reveille/services/reveilleDb'
-import { dayShortLabel, getBanDueDate, getMaxApplies } from 'features/reveille/utils/schedule'
+import {
+  dayShortLabel,
+  estimateDayFor,
+  getBanDueDate,
+  getDailyLimits,
+  getMaxApplies,
+  getMaxSongSeconds,
+} from 'features/reveille/utils/schedule'
 import { minuteFormat } from 'utils/datetimeFormatter'
 
 function Reveille() {
@@ -37,7 +44,8 @@ function Reveille() {
 
   const uid = user?.uid
   const maxApplies = getMaxApplies(uid, config)
-  const playsPerDay = config?.playsPerDay ?? { sareum: 5, chungwoon: 5 }
+  const limits = React.useMemo(() => getDailyLimits(config), [config])
+  const maxSongSeconds = getMaxSongSeconds(config)
   const canManage = Boolean(
     userData?.authority?.some((a) => a === 'reveilleManager' || a === 'administrator'),
   )
@@ -60,10 +68,15 @@ function Reveille() {
       throw new Error('limit')
     }
 
-    const day = Math.floor(queue.data[dorm].length / Math.max(1, playsPerDay[dorm]))
+    const seconds = music.durationMs ? Math.round(music.durationMs / 1000) : undefined
+    if (maxSongSeconds && seconds && seconds > maxSongSeconds) {
+      toast.error('너무 긴 곡이에요.')
+      throw new Error('too long')
+    }
+    const day = estimateDayFor(queue.data[dorm], limits[dorm], seconds)
     try {
       await applyReveille(user.uid, dorm, music, userData.name)
-      toast.success(`신청했어요! ${dayShortLabel(day)} 재생될 예정이에요.`)
+      toast.success(`신청 완료 · ${dayShortLabel(day)} 재생 예정`)
     } catch (error) {
       toast.error('신청에 실패했어요. 잠시 후 다시 시도해주세요.')
       throw error
@@ -91,7 +104,8 @@ function Reveille() {
       played={played.data}
       censored={censored.data}
       loading={{ queue: queue.loading, played: played.loading, censored: censored.loading }}
-      playsPerDay={playsPerDay}
+      limits={limits}
+      maxSongSeconds={maxSongSeconds}
       currentUid={uid}
       maxApplies={maxApplies}
       banDueDate={uid ? getBanDueDate(uid, config) : null}

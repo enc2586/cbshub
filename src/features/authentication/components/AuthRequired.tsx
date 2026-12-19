@@ -6,8 +6,10 @@ import { authority } from '../types/userData'
 import ValidateAuth from 'pages/ValidateAuth'
 import LowAuthority from 'pages/LowAuthority'
 import { getInfoVersion } from 'utils/getSidVer'
+import { needsYearlyUpdate } from 'utils/studentId'
 import UpdateSidModal from './UpdateSidModal'
 import useAuth from '../hooks/useAuth'
+import MissingProfile from './MissingProfile'
 
 function AuthRequired({ authority }: { authority?: authority[] }) {
   const user = useAuth()
@@ -17,8 +19,9 @@ function AuthRequired({ authority }: { authority?: authority[] }) {
 
   if (user === undefined || userData === undefined) return <ValidateAuth />
 
-  if (user === null || userData === null)
-    return <Navigate to='/signin' state={{ from: location }} replace />
+  if (user === null) return <Navigate to='/signin' state={{ from: location }} replace />
+
+  if (userData === null) return <MissingProfile />
 
   if (
     authority &&
@@ -27,7 +30,7 @@ function AuthRequired({ authority }: { authority?: authority[] }) {
   )
     return <LowAuthority needed={authority} />
 
-  if (userData.infoVersion < getInfoVersion())
+  if (needsYearlyUpdate(userData, requiredInfoVer))
     return (
       <>
         <UpdateSidModal requiredInfoVer={requiredInfoVer} uid={user.uid} />

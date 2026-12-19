@@ -1,3 +1,4 @@
+import * as React from 'react'
 import {
   Button,
   Dialog,
@@ -7,10 +8,13 @@ import {
   DialogTitle,
   TextField,
 } from '@mui/material'
-import { doc, updateDoc } from 'firebase/firestore'
-import { useMemo, useState } from 'react'
+import { signOut } from 'firebase/auth'
+import { deleteField, doc, updateDoc } from 'firebase/firestore'
 import toast from 'react-hot-toast'
 import { db } from 'services/firestore'
+import { describeStudentId, parseStudentId } from 'utils/studentId'
+import { auth } from '../services/auth'
+import { isStudentIdTaken } from '../services/studentRecords'
 
 export default function UpdateSidModal({
   requiredInfoVer,
@@ -19,61 +23,43 @@ export default function UpdateSidModal({
   requiredInfoVer: number
   uid: string
 }) {
-  const [open, setOpen] = useState(true)
-  const [newSid, setNewSid] = useState<number | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-
-  const isSidValid = useMemo(() => {
-    if (newSid === null) return false
-    if (newSid < 0) return false
-
-    if (!(`${newSid}`.length === 4)) return false
-
-    const grade = +`${newSid}`[0]
-    if (grade < 1 || grade > 3) return false
-
-    const classNo = +`${newSid}`[1]
-    if (classNo === 0) return false
-
-    const number = +`${newSid}`.slice(2)
-    if (number === 0) return false
-
-    return true
-  }, [newSid])
-
-  const handleSidChange = (value: string) => {
-    if (value.length > 4) return
-    if (parseInt(value) < 0) return
-
-    setNewSid(value === '' ? null : parseInt(value))
-  }
+  const [sid, setSid] = React.useState('')
+  const [error, setError] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState(false)
+  const parsed = parseStudentId(sid)
 
   const handleSave = async () => {
-    if (!isSidValid) return
-
-    const userRef = doc(db, 'user', uid)
-    const newUserData = {
-      grade: Math.floor(newSid! / 1000),
-      classNo: Math.floor((newSid! % 1000) / 100),
-      number: newSid! % 100,
-      infoVersion: requiredInfoVer,
+    if (!parsed) return
+    setSaving(true)
+    setError(null)
+    try {
+      if (await isStudentIdTaken(parsed, requiredInfoVer, uid)) {
+        setError('이 학번으로 이미 업데이트한 계정이 있어요. 학번을 확인해주세요.')
+        return
+      }
+      // The dialog unmounts by itself once the live user document has the new infoVersion.
+      await updateDoc(doc(db, 'user', uid), {
+        grade: parsed.grade,
+        classNo: parsed.classNo,
+        numberInClass: parsed.numberInClass,
+        number: deleteField(),
+        infoVersion: requiredInfoVer,
+      })
+      toast.success('학적을 업데이트했어요')
+    } catch (e) {
+      console.error(e)
+      setError('저장하지 못했어요. 잠시 후 다시 시도해주세요.')
+    } finally {
+      setSaving(false)
     }
-
-    setIsLoading(true)
-    await updateDoc(userRef, newUserData)
-    setIsLoading(false)
-
-    setOpen(false)
   }
 
   return (
-    <Dialog open={open}>
-      <DialogTitle>학적 업데이트 요구됨</DialogTitle>
+    <Dialog open fullWidth maxWidth='xs'>
+      <DialogTitle>학적 업데이트</DialogTitle>
       <DialogContent>
-        <DialogContentText>
-          이 서비스를 이용하려면 최신 학적 정보가 필요합니다.
-          <br />
-          {requiredInfoVer}학년도의 학적 정보로 업데이트해주세요.
+        <DialogContentText variant='body2'>
+          {requiredInfoVer}학년도 학번을 입력해주세요.
         </DialogContentText>
         <TextField
           autoFocus
@@ -82,48 +68,26 @@ export default function UpdateSidModal({
           margin='dense'
           variant='standard'
           label='학번'
-          type='number'
-          helperText={getSidHelperText(newSid)}
-          value={newSid}
-          onChange={(e) => handleSidChange(e.target.value)}
+          placeholder='2107'
+          value={sid}
+          error={Boolean(error) || (sid.length === 4 && !parsed)}
+          helperText={error ?? describeStudentId(sid)}
+          onChange={(e) => {
+            setError(null)
+            setSid(e.target.value.replace(/\D/g, '').slice(0, 4))
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+          slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
         />
       </DialogContent>
       <DialogActions>
-        <Button
-          onClick={handleSave}
-          autoFocus
-          variant='contained'
-          disabled={!isSidValid || isLoading}
-        >
+        <Button color='inherit' onClick={() => signOut(auth)} disabled={saving}>
+          로그아웃
+        </Button>
+        <Button onClick={handleSave} variant='contained' disabled={!parsed} loading={saving}>
           업데이트
         </Button>
       </DialogActions>
     </Dialog>
-  )
-}
-
-function getSidHelperText(newSid: number | null) {
-  if (newSid === null) return '학번을 입력해주세요.'
-
-  const sid = newSid * 10 ** (4 - `${newSid}`.length)
-
-  let grade, classNo, number
-  if (sid !== 0) {
-    grade = Math.floor(sid / 1000)
-    classNo = Math.floor((sid % 1000) / 100)
-    number = sid % 100
-  } else {
-    grade = 0
-    classNo = 0
-    number = 0
-  }
-
-  return (
-    (grade ? String(grade) : '?') +
-    '학년 ' +
-    (classNo ? String(classNo) : '?') +
-    '반 ' +
-    (number ? String(number) : '?') +
-    '번'
   )
 }

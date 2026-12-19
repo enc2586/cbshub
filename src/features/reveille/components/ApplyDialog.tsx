@@ -12,7 +12,7 @@ import {
   useTheme,
 } from '@mui/material'
 import { SearchedMusic } from '../types/reveille'
-import { ScheduledMusic, dayShortLabel } from '../utils/schedule'
+import { ScheduledMusic, dayShortLabel, formatDuration } from '../utils/schedule'
 import MusicArtwork from './MusicArtwork'
 
 type Props = {
@@ -20,8 +20,9 @@ type Props = {
   dormitoryName: string
   remaining: number
   maxApplies: number
-  /** Estimated day the song would be played if applied now */
+  /** Estimated schedule day for this song if applied now */
   estimatedDay: number
+  maxSongSeconds?: number | null
   duplicate?: ScheduledMusic
   onConfirm: (music: SearchedMusic) => Promise<void>
   onClose: () => void
@@ -33,6 +34,7 @@ function ApplyDialog({
   remaining,
   maxApplies,
   estimatedDay,
+  maxSongSeconds,
   duplicate,
   onConfirm,
   onClose,
@@ -54,7 +56,10 @@ function ApplyDialog({
     }
   }
 
-  const blocked = remaining <= 0
+  const seconds = shown?.durationMs ? Math.round(shown.durationMs / 1000) : null
+  const tooLong = Boolean(maxSongSeconds && seconds && seconds > maxSongSeconds)
+  const limitReached = remaining <= 0
+  const blocked = limitReached || tooLong
 
   return (
     <Dialog
@@ -78,7 +83,7 @@ function ApplyDialog({
           <Stack spacing={2}>
             <Stack direction='row' spacing={2} sx={{ alignItems: 'center' }}>
               <MusicArtwork src={shown.artworkUrl} size={64} />
-              <Stack sx={{ minWidth: 0 }}>
+              <Stack sx={{ minWidth: 0, flex: 1 }}>
                 <Typography variant='subtitle1' sx={{ fontWeight: 700 }} noWrap>
                   {shown.name}
                 </Typography>
@@ -91,24 +96,38 @@ function ApplyDialog({
                   </Typography>
                 )}
               </Stack>
+              {seconds && (
+                <Typography
+                  variant='body2'
+                  sx={{
+                    flexShrink: 0,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: tooLong ? 'error.main' : 'text.secondary',
+                  }}
+                >
+                  {formatDuration(seconds)}
+                </Typography>
+              )}
             </Stack>
 
-            {duplicate && (
-              <Alert severity='warning'>
-                같은 곡이 이미 대기열에 있어요 ({dayShortLabel(duplicate.day)} 재생 예정).
-              </Alert>
-            )}
+            {duplicate && <Alert severity='warning'>같은 곡이 이미 대기열에 있어요.</Alert>}
 
-            {blocked ? (
+            {tooLong && maxSongSeconds ? (
+              <Alert severity='error'>
+                {formatDuration(maxSongSeconds)}보다 긴 곡은 신청할 수 없어요.
+              </Alert>
+            ) : limitReached ? (
               <Alert severity='error'>
                 신청 상한({maxApplies}곡)에 도달했어요. 신청한 곡이 재생되거나 삭제하면 다시 신청할
                 수 있어요.
               </Alert>
             ) : (
-              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-                지금 신청하면 <b>{dayShortLabel(estimatedDay)}</b> 재생될 예정이에요. 신청 후{' '}
-                {remaining - 1}곡 더 신청할 수 있어요.
-              </Typography>
+              <Stack spacing={0.25}>
+                <Typography variant='body2'>{dayShortLabel(estimatedDay)} 재생 예정</Typography>
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                  잔여 신청: {remaining - 1}
+                </Typography>
+              </Stack>
             )}
           </Stack>
         )}

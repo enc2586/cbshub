@@ -60,33 +60,31 @@ export function NoticeContent() {
   return (
     <Stack spacing={2.5}>
       <Typography sx={{ lineHeight: 1.7 }}>
-        안녕하세요, CBSHUB를 만든 충북과학고 33기 <b>최홍제</b>입니다.
+        안녕하세요. CBSHUB를 만든 충북과학고 33기 <b>최홍제</b>입니다.
         <br />
-        12월 1일부터 기상음악 검색이 되지 않아 신청을 못 하게 해드려 정말 죄송합니다.
+        12월 1일부터 기상음악 검색이 되지 않아 신청을 할 수 없었습니다. 그동안 CBSHUB에 신경을 쓰지
+        못해 대응이 늦었습니다. 불편을 드려 죄송합니다.
       </Typography>
 
       <Divider />
 
-      <Section title='왜 이런 일이 생겼나요?'>
-        곡 검색에 쓰던 음악 서비스 Last.fm이 12월 1일부터 정책을 바꿔, <b>유료(Pro) 구독</b>을 한
-        계정만 검색 기능을 쓸 수 있게 되었어요. 그래서 CBSHUB의 검색 요청이 모두 거절됐어요.
+      <Section title='원인'>
+        곡 검색에 쓰던 Last.fm이 12월 1일부터 검색 기능을 <b>유료(Pro) 구독자</b>에게만 열면서
+        CBSHUB의 검색 요청이 모두 막혔습니다.
       </Section>
 
-      <Section title='어떻게 해결했나요?'>
-        무료로 쓸 수 있는 <b>iTunes(Apple) 음악 검색</b>으로 바꿨어요. 이제 다시 정상적으로 검색하고
-        신청할 수 있어요.
+      <Section title='해결'>
+        무료로 쓸 수 있는 <b>iTunes(Apple) 음악 검색</b>으로 바꿨습니다. 지금은 정상적으로 검색하고
+        신청할 수 있습니다.
       </Section>
 
       <Section title='함께 바뀐 점'>
         <Box component='ul' sx={{ m: 0, pl: 2.5 }}>
-          <li>검색 결과에 앨범 커버가 보여요</li>
-          <li>찾는 곡이 없으면 제목·가수를 직접 입력할 수 있어요</li>
-          <li>내 신청곡이 며칠째에 재생될지 바로 보여요</li>
-          <li>긴 목록도 페이지와 함께 자연스럽게 스크롤돼요</li>
+          <li>검색 결과에 앨범 커버와 곡 길이가 나옵니다.</li>
+          <li>검색되지 않는 곡은 직접 입력할 수 있습니다.</li>
+          <li>내 신청곡이 언제 재생될지 바로 보입니다.</li>
+          <li>일부 국내 곡은 영문 제목으로 나옵니다. (예: 밤편지 → Through the Night)</li>
         </Box>
-        <Typography variant='body2' sx={{ mt: 1, color: 'text.disabled' }}>
-          일부 국내 곡은 영문 제목으로 나올 수 있어요. (예: 밤편지 → Through the Night)
-        </Typography>
       </Section>
 
       <Section title='문의'>
@@ -94,7 +92,7 @@ export function NoticeContent() {
         <Link href={`mailto:${CONTACT_EMAIL}`} sx={{ fontWeight: 700, wordBreak: 'break-all' }}>
           {CONTACT_EMAIL}
         </Link>
-        으로 연락 부탁드려요. 사이트 맨 아래에서도 볼 수 있어요.
+        로 연락 부탁드립니다.
       </Section>
     </Stack>
   )

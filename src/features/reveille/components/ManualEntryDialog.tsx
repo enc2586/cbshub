@@ -10,6 +10,7 @@ import {
   TextField,
 } from '@mui/material'
 import { SearchedMusic } from '../types/reveille'
+import { parseDuration } from '../utils/schedule'
 
 type Props = {
   open: boolean
@@ -21,19 +22,23 @@ type Props = {
 function ManualEntryDialog({ open, initialTitle = '', onSubmit, onClose }: Props) {
   const [title, setTitle] = React.useState('')
   const [artist, setArtist] = React.useState('')
+  const [length, setLength] = React.useState('')
   const [touched, setTouched] = React.useState(false)
 
   React.useEffect(() => {
     if (open) {
       setTitle(initialTitle)
       setArtist('')
+      setLength('')
       setTouched(false)
     }
   }, [open, initialTitle])
 
   const trimmedTitle = title.trim()
   const trimmedArtist = artist.trim()
-  const valid = trimmedTitle !== '' && trimmedArtist !== ''
+  const seconds = parseDuration(length)
+  const lengthValid = seconds !== null && seconds > 0
+  const valid = trimmedTitle !== '' && trimmedArtist !== '' && lengthValid
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,6 +48,7 @@ function ManualEntryDialog({ open, initialTitle = '', onSubmit, onClose }: Props
       id: `manual-${trimmedTitle}-${trimmedArtist}`,
       name: trimmedTitle,
       artist: trimmedArtist,
+      durationMs: seconds! * 1000,
       manual: true,
     })
   }
@@ -53,7 +59,7 @@ function ManualEntryDialog({ open, initialTitle = '', onSubmit, onClose }: Props
         <DialogTitle>직접 입력하기</DialogTitle>
         <DialogContent>
           <DialogContentText variant='body2' sx={{ mb: 2 }}>
-            검색에 나오지 않는 곡은 제목과 가수를 정확히 적어주세요. 관리자가 확인 후 재생해요.
+            제목과 가수를 정확히 적어주세요.
           </DialogContentText>
           <Stack spacing={2}>
             <TextField
@@ -76,6 +82,17 @@ function ManualEntryDialog({ open, initialTitle = '', onSubmit, onClose }: Props
               fullWidth
               variant='outlined'
               slotProps={{ htmlInput: { maxLength: 100 } }}
+            />
+            <TextField
+              label='길이'
+              placeholder='3:45'
+              value={length}
+              onChange={(e) => setLength(e.target.value)}
+              error={touched && !lengthValid}
+              helperText={touched && !lengthValid ? '분:초 형식으로 입력해주세요 (예: 3:45)' : ' '}
+              fullWidth
+              variant='outlined'
+              slotProps={{ htmlInput: { maxLength: 8, inputMode: 'numeric' } }}
             />
           </Stack>
         </DialogContent>

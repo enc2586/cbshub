@@ -5,7 +5,7 @@ import { auth } from '../services/auth'
 function useAuth() {
   const [currentUser, setCurrentUser] = React.useState<User | null | undefined>(undefined)
   React.useEffect(() => {
-    onAuthStateChanged(auth, (user) => {
+    return onAuthStateChanged(auth, (user) => {
       setCurrentUser(user)
     })
   }, [])

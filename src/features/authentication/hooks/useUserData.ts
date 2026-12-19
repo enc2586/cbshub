@@ -13,10 +13,16 @@ function useUserData() {
       setUserData(user)
     } else {
       const userRef = doc(db, 'user', user.uid)
-      return onSnapshot(userRef, (doc) => {
-        const userData = doc.data() as UserData
-        setUserData(userData)
-      })
+      // A signed-in account without a user document (e.g. sign-up interrupted) resolves to null
+      // instead of staying "loading" forever; AuthRequired shows a recovery screen for it.
+      return onSnapshot(
+        userRef,
+        (doc) => setUserData(doc.exists() ? (doc.data() as UserData) : null),
+        (error) => {
+          console.error(error)
+          setUserData(null)
+        },
+      )
     }
   }, [user])
 

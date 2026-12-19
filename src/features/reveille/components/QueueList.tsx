@@ -20,7 +20,13 @@ import {
   Typography,
 } from '@mui/material'
 import { DeleteOutlined as DeleteIcon, QueueMusic as QueueMusicIcon } from '@mui/icons-material'
-import { ScheduledMusic, dayLabel, groupByDay } from '../utils/schedule'
+import {
+  ScheduledMusic,
+  dayLabel,
+  formatDuration,
+  groupByDay,
+  groupSummary,
+} from '../utils/schedule'
 
 type Props = {
   scheduled: ScheduledMusic[]
@@ -79,7 +85,7 @@ function QueueList({ scheduled, currentUid, loading, onRemove }: Props) {
               >
                 <span>{dayLabel(day)}</span>
                 <Typography component='span' variant='caption' sx={{ color: 'text.secondary' }}>
-                  {items.length}곡
+                  {groupSummary(items)}
                 </Typography>
               </ListSubheader>
               {items.map((music) => {
@@ -127,7 +133,11 @@ function QueueList({ scheduled, currentUid, loading, onRemove }: Props) {
                           {mine && <Chip label='내 신청' size='small' color='primary' />}
                         </Stack>
                       }
-                      secondary={music.artist}
+                      secondary={
+                        music.duration
+                          ? `${music.artist} · ${formatDuration(music.duration)}`
+                          : music.artist
+                      }
                       slotProps={{ secondary: { noWrap: true } }}
                     />
                   </ListItem>
@@ -143,8 +153,6 @@ function QueueList({ scheduled, currentUid, loading, onRemove }: Props) {
         <DialogContent>
           <DialogContentText>
             <b>{target?.title}</b> · {target?.artist}
-            <br />
-            취소하면 대기열 순서가 사라져요.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

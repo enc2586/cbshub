@@ -27,3 +27,5 @@ yarn-error.log*
 
 /venv
 serviceAccountKey.json
+.env.*.local
+

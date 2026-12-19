@@ -13,7 +13,7 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material'
-import { createUserWithEmailAndPassword, UserCredential } from 'firebase/auth'
+import { createUserWithEmailAndPassword, deleteUser, User } from 'firebase/auth'
 
 import toast from 'react-hot-toast'
 
@@ -21,134 +21,17 @@ import { auth, UserDataForSignUp } from 'features/authentication'
 import { db } from 'services/firestore'
 import * as React from 'react'
 import Divider from '@mui/material/Divider'
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore'
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { FirebaseError } from 'firebase/app'
 import { useNavigate } from 'react-router-dom'
 import PrivacyAgreement from 'components/PrivacyAgreement'
 import { getInfoVersion } from 'utils/getSidVer'
+import { describeStudentId, parseStudentId } from 'utils/studentId'
+import { isStudentIdTaken } from 'features/authentication/services/studentRecords'
 
 function SignUp() {
   const navigate = useNavigate()
   const infoVersion = getInfoVersion()
-
-  const newSignUp = async () => {
-    const signUpToastId = toast.loading('정보 확인 중이에요')
-    if (!handleValuesValidation(signUpToastId)) {
-      return
-    }
-
-    toast.loading('중복 가입 검증 중이에요', { id: signUpToastId })
-    const usersRef = collection(db, 'user')
-    const duplicateVerifyQueue = query(
-      usersRef,
-      where('grade', '==', studentData.grade),
-      where('classNo', '==', studentData.classNo),
-      where('numberInClass', '==', studentData.number),
-      where('infoVersion', '==', infoVersion),
-    )
-    const duplicates = await getDocs(duplicateVerifyQueue)
-    if (duplicates.docs.length > 0) {
-      toast.error('해당 학번에 이미 가입된 사람이 있어요', { id: signUpToastId })
-      return
-    }
-
-    toast.loading('회원가입 중이에요', { id: signUpToastId })
-    let userCredential: UserCredential
-    try {
-      userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password)
-    } catch (error: unknown) {
-      if (error instanceof FirebaseError) {
-        const errorCode = error.code
-        const errorMessage = error.message
-
-        toast.error(handleSignUpError(errorCode, errorMessage), { id: signUpToastId })
-        return
-      } else {
-        toast.error('알 수 없는 에러가 발생했어요', { id: signUpToastId })
-        return
-      }
-    }
-
-    toast.loading('회원정보를 등록하고 있어요', { id: signUpToastId })
-    const uid = userCredential!.user.uid
-    const newUserRef = doc(db, 'user', uid)
-    const newUserData: UserDataForSignUp = {
-      authority: ['student'],
-      name: values.name,
-      email: values.email,
-      classNo: studentData.classNo,
-      grade: studentData.grade,
-      numberInClass: studentData.number,
-      sex: values.sex,
-      reveillesApplied: 0,
-      agreedTermsAt: serverTimestamp(),
-      infoVersion,
-    }
-
-    await setDoc(newUserRef, newUserData)
-    // TODO: DB 정보 추가 실패 시 Auth에 가입된 계정 삭제하는 try-catch문 만들 것
-
-    toast.success('가입에 성공했어요', { id: signUpToastId })
-    navigate('/')
-  }
-  const handleValuesValidation = (toastId: string): boolean => {
-    if (values.password.length === 0) {
-      toast.error('비밀번호가 너무 약해요', { id: toastId })
-      setInputErrors({
-        ...inputErrors,
-        password: true,
-      })
-    } else if (
-      values.sid.length !== 4 ||
-      studentData.grade > 3 ||
-      studentData.classNo > 3 ||
-      studentData.number > 20 ||
-      studentData.grade * studentData.classNo * studentData.number === 0
-    ) {
-      toast.error('학번이 올바르지 않아요', { id: toastId })
-      setInputErrors({
-        ...inputErrors,
-        sid: true,
-      })
-    } else if (values.name.length === 0) {
-      toast.error('이름을 적어 주세요', { id: toastId })
-      setInputErrors({
-        ...inputErrors,
-        name: true,
-      })
-    } else if (termsAgreeDate === null) {
-      toast.error('개인정보 수집·이용에 미동의 시 가입할 수 없어요', { id: toastId })
-    } else {
-      return true
-    }
-
-    return false
-  }
-  const handleSignUpError = (errorCode: string, errorMessage: string): string => {
-    if (errorCode === 'auth/invalid-email') {
-      setInputErrors({
-        ...inputErrors,
-        email: true,
-      })
-      return '이메일이 잘못되었어요'
-    } else if (errorCode === 'auth/weak-password') {
-      setInputErrors({
-        ...inputErrors,
-        password: true,
-      })
-      return '패스워드가 약해 가입할 수 없어요'
-    } else if (errorCode === 'auth/email-already-in-use') {
-      setInputErrors({
-        ...inputErrors,
-        email: true,
-      })
-      return '이미 사용 중인 이메일이에요'
-    } else {
-      console.error(errorCode)
-      console.error(errorMessage)
-      return '문제가 발생했어요'
-    }
-  }
 
   const [values, setValues] = React.useState({
     email: '',
@@ -163,66 +46,105 @@ function SignUp() {
     name: false,
     sid: false,
   })
-  const handleChange =
-    (prop: string) => (event: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-      const numbersOnly = /^\d*$/
-      if (
-        prop === 'sid' &&
-        (event.target.value.length > 4 || !numbersOnly.test(event.target.value))
-      ) {
+  const [submitting, setSubmitting] = React.useState(false)
+  const studentId = parseStudentId(values.sid)
+
+  const markError = (field: keyof typeof inputErrors) =>
+    setInputErrors((prev) => ({ ...prev, [field]: true }))
+
+  const newSignUp = async () => {
+    const toastId = toast.loading('정보 확인 중이에요')
+    const email = values.email.trim()
+    const name = values.name.trim()
+
+    if (!email) {
+      markError('email')
+      return toast.error('이메일을 적어 주세요', { id: toastId })
+    }
+    if (values.password.length < 6) {
+      markError('password')
+      return toast.error('비밀번호는 6자 이상이어야 해요', { id: toastId })
+    }
+    if (!studentId) {
+      markError('sid')
+      return toast.error('학번이 올바르지 않아요', { id: toastId })
+    }
+    if (!name) {
+      markError('name')
+      return toast.error('이름을 적어 주세요', { id: toastId })
+    }
+    if (termsAgreeDate === null) {
+      return toast.error('개인정보 수집·이용에 미동의 시 가입할 수 없어요', { id: toastId })
+    }
+
+    setSubmitting(true)
+    let createdUser: User | null = null
+    try {
+      toast.loading('중복 가입 검증 중이에요', { id: toastId })
+      if (await isStudentIdTaken(studentId, infoVersion)) {
+        markError('sid')
+        toast.error('해당 학번에 이미 가입된 사람이 있어요', { id: toastId })
         return
       }
 
-      setValues({
-        ...values,
-        [prop]: event.target.value,
-      })
-      setInputErrors({
-        ...inputErrors,
-        [prop]: false,
-      })
-    }
-  const handleSexChange = (_event: React.MouseEvent<HTMLElement>, newAlignment: boolean) => {
-    if (newAlignment !== null) {
-      setValues({
-        ...values,
-        sex: newAlignment,
-      })
+      toast.loading('회원가입 중이에요', { id: toastId })
+      createdUser = (await createUserWithEmailAndPassword(auth, email, values.password)).user
+
+      toast.loading('회원정보를 등록하고 있어요', { id: toastId })
+      const newUserData: UserDataForSignUp = {
+        authority: ['student'],
+        name,
+        email,
+        grade: studentId.grade,
+        classNo: studentId.classNo,
+        numberInClass: studentId.numberInClass,
+        sex: values.sex,
+        reveillesApplied: 0,
+        agreedTermsAt: serverTimestamp(),
+        infoVersion,
+      }
+      await setDoc(doc(db, 'user', createdUser.uid), newUserData)
+
+      toast.success('가입에 성공했어요', { id: toastId })
+      navigate('/')
+    } catch (error: unknown) {
+      // Don't leave a half-created account behind: it could sign in but has no profile.
+      if (createdUser) await deleteUser(createdUser).catch(console.error)
+      const message =
+        error instanceof FirebaseError ? handleSignUpError(error.code, error.message) : null
+      toast.error(message ?? '문제가 발생했어요. 잠시 후 다시 시도해주세요.', { id: toastId })
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  const [studentData, setStudentData] = React.useState({
-    grade: 0,
-    classNo: 0,
-    number: 0,
-    helperText: '?학년 ?반 ?번',
-  })
-  React.useEffect(() => {
-    const sid = Number(values.sid) * 10 ** (4 - values.sid.length)
-
-    let grade, classNo, number
-    if (sid !== 0) {
-      grade = Math.floor(sid / 1000)
-      classNo = Math.floor((sid % 1000) / 100)
-      number = sid % 100
+  const handleSignUpError = (errorCode: string, errorMessage: string): string => {
+    if (errorCode === 'auth/invalid-email') {
+      markError('email')
+      return '이메일이 잘못되었어요'
+    } else if (errorCode === 'auth/weak-password') {
+      markError('password')
+      return '패스워드가 약해 가입할 수 없어요'
+    } else if (errorCode === 'auth/email-already-in-use') {
+      markError('email')
+      return '이미 사용 중인 이메일이에요'
     } else {
-      grade = 0
-      classNo = 0
-      number = 0
+      console.error(errorCode, errorMessage)
+      return '문제가 발생했어요'
     }
-    setStudentData({
-      grade: grade,
-      classNo: classNo,
-      number: number,
-      helperText:
-        (grade ? String(grade) : '?') +
-        '학년 ' +
-        (classNo ? String(classNo) : '?') +
-        '반 ' +
-        (number ? String(number) : '?') +
-        '번',
-    })
-  }, [values])
+  }
+
+  const handleChange =
+    (prop: keyof typeof inputErrors) =>
+    (event: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      const value =
+        prop === 'sid' ? event.target.value.replace(/\D/g, '').slice(0, 4) : event.target.value
+      setValues((prev) => ({ ...prev, [prop]: value }))
+      setInputErrors((prev) => ({ ...prev, [prop]: false }))
+    }
+  const handleSexChange = (_event: React.MouseEvent<HTMLElement>, next: boolean | null) => {
+    if (next !== null) setValues((prev) => ({ ...prev, sex: next }))
+  }
 
   const [termsAgreeDate, setTermsAgreeDate] = React.useState<Date | null>(null)
   const handleTermsAgreeClick = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -256,14 +178,18 @@ function SignUp() {
   }
 
   return (
-    <Stack sx={{
-      alignItems: 'center'
-    }}>
-      <Paper sx={{ width: '400px' }}>
-        <Stack sx={{
-          alignItems: 'center'
-        }}>
-          <Stack spacing={1} sx={{ p: 5 }}>
+    <Stack
+      sx={{
+        alignItems: 'center',
+      }}
+    >
+      <Paper sx={{ width: '100%', maxWidth: 420 }}>
+        <Stack
+          sx={{
+            alignItems: 'center',
+          }}
+        >
+          <Stack spacing={1.5} sx={{ p: { xs: 3, sm: 5 }, width: '100%', boxSizing: 'border-box' }}>
             <Typography variant='h4' align='center'>
               신규 가입
             </Typography>
@@ -282,15 +208,18 @@ function SignUp() {
               error={inputErrors.password}
               onChange={handleChange('password')}
             />
-            <Stack direction='row' spacing={2}>
+            <Stack direction='row' spacing={1} sx={{ alignItems: 'flex-start' }}>
               <TextField
+                sx={{ flex: 1, minWidth: 0 }}
                 label='학번'
-                helperText={studentData.helperText}
+                helperText={describeStudentId(values.sid)}
+                slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }}
                 value={values.sid}
                 error={inputErrors.sid}
                 onChange={handleChange('sid')}
               />
               <TextField
+                sx={{ flex: 1, minWidth: 0 }}
                 label='성명'
                 value={values.name}
                 error={inputErrors.name}
@@ -299,7 +228,7 @@ function SignUp() {
 
               <ToggleButtonGroup
                 color='primary'
-                sx={{ pt: '20px', height: '30px' }}
+                sx={{ height: 56, flexShrink: 0 }}
                 value={values.sex}
                 exclusive
                 onChange={handleSexChange}
@@ -319,7 +248,7 @@ function SignUp() {
               }
               label='개인정보 수집·이용에 동의합니다'
             />
-            <Button variant='contained' onClick={() => newSignUp()}>
+            <Button variant='contained' onClick={() => newSignUp()} loading={submitting}>
               회원가입
             </Button>
             <Button onClick={() => navigate('/signin')}>로그인 화면으로</Button>
@@ -339,7 +268,7 @@ function SignUp() {
         </DialogActions>
       </Dialog>
     </Stack>
-  );
+  )
 }
 
 export default SignUp

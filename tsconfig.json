@@ -28,5 +28,5 @@
       "utils/*": ["./src/utils/*"]
     }
   },
-  "include": ["src", "vite.config.ts", "dev"]
+  "include": ["src", "vite.config.ts"]
 }
