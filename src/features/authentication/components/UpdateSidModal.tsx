@@ -135,8 +135,7 @@ function GraduateStep({ onBack }: { onBack: () => void }) {
       <DialogContent>
         <DialogContentText variant='body2' sx={{ mb: 1 }}>
           졸업생은 학적을 업데이트할 수 없어서 계정을 더 쓸 수 없어요. 탈퇴하면 회원정보와 대기 중인
-          신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡 기록에는 이름 없이 곡 정보만
-          남아요.
+          신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡에서도 개인정보가 삭제돼요.
         </DialogContentText>
         <DialogContentText variant='body2' sx={{ mb: 1 }}>
           탈퇴하려면 비밀번호를 입력해주세요.

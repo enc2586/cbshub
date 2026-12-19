@@ -229,8 +229,8 @@ function WithdrawSection({ user, userData }: { user: User; userData: UserData })
   return (
     <Section title='탈퇴'>
       <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-        탈퇴하면 회원정보와 대기 중인 신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡
-        기록에는 이름 없이 곡 정보만 남아요.
+        탈퇴하면 회원정보와 대기 중인 신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡에서도
+        개인정보가 삭제돼요.
       </Typography>
       {isAdmin && <Alert severity='info'>사이트 관리자 계정은 탈퇴할 수 없어요.</Alert>}
       <Button
