@@ -15,13 +15,13 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { FirebaseError } from 'firebase/app'
 import { User } from 'firebase/auth'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { CONTACT_EMAIL } from 'data/contact'
 import { auth, useAuth, useUserData, UserData } from 'features/authentication'
 import {
+  authErrorMessage,
   changePassword,
   deleteAccount,
   reauthenticate,
@@ -34,15 +34,6 @@ import {
   parseStudentId,
   PERMANENT_STUDENT_ID,
 } from 'utils/studentId'
-
-const authErrorMessage = (error: unknown) => {
-  const code = error instanceof FirebaseError ? error.code : ''
-  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential')
-    return '비밀번호가 맞지 않아요.'
-  if (code === 'auth/too-many-requests') return '시도가 너무 많아요. 잠시 후 다시 해주세요.'
-  if (code === 'auth/weak-password') return '새 비밀번호가 너무 약해요.'
-  return '처리하지 못했어요. 잠시 후 다시 시도해주세요.'
-}
 
 const formatDate = (value?: string) =>
   value
@@ -97,7 +88,12 @@ function ProfileForm({ user, userData }: { user: User; userData: UserData }) {
 
   return (
     <Section title='회원정보'>
-      <TextField label='이메일' value={user.email ?? ''} disabled helperText='이메일은 바꿀 수 없어요.' />
+      <TextField
+        label='이메일'
+        value={user.email ?? ''}
+        disabled
+        helperText='이메일은 바꿀 수 없어요.'
+      />
       <Stack direction='row' spacing={1} sx={{ alignItems: 'flex-start' }}>
         <TextField
           sx={{ flex: 1, minWidth: 0 }}
@@ -233,8 +229,8 @@ function WithdrawSection({ user, userData }: { user: User; userData: UserData })
   return (
     <Section title='탈퇴'>
       <Typography variant='body2' sx={{ color: 'text.secondary' }}>
-        탈퇴하면 회원정보와 대기 중인 신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡
-        기록에는 이름 없이 곡 정보만 남아요.
+        탈퇴하면 회원정보와 대기 중인 신청곡이 바로 삭제되고 되돌릴 수 없어요. 이미 재생된 곡에서도
+        개인정보가 삭제돼요.
       </Typography>
       {isAdmin && <Alert severity='info'>사이트 관리자 계정은 탈퇴할 수 없어요.</Alert>}
       <Button
