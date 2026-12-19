@@ -27,6 +27,7 @@ const LowAuthority = React.lazy(() => import('pages/LowAuthority'))
 const Introduction = React.lazy(() => import('pages/Introduction'))
 const ReveilleManagement = React.lazy(() => import('pages/ReveilleManage'))
 const ReveilleIntroduction = React.lazy(() => import('pages/ReveilleIntroduction'))
+const Account = React.lazy(() => import('pages/Account'))
 
 function App() {
   const [isDarkTheme, setIsDarkTheme] = React.useState<boolean | undefined>(true)
@@ -74,6 +75,9 @@ function App() {
                   <Route path='reveille' element={<ReveilleIntroduction />} />
                 </Route>
 
+                <Route path='account' element={<AuthRequired />}>
+                  <Route path='' element={<Account />} />
+                </Route>
                 <Route path='reveille' element={<AuthRequired />}>
                   <Route path='' element={<Reveille />} />
                   <Route element={<AuthRequired authority={['reveilleManager']} />}>

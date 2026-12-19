@@ -57,6 +57,7 @@ npx firebase-tools deploy --only firestore:rules --project cbshub-76d52         
 ```
 
 - 학생은 자기 회원정보만 읽고, 학번 관련 필드만 고칠 수 있습니다. 권한(`authority`)은 관리자만 `reveilleManager`를 주고 뺄 수 있습니다.
+- 학생은 [내 정보] 페이지에서 이름·성별·학번을 고치고 탈퇴할 수 있습니다. 탈퇴하면 회원정보, 학번 문서, 대기 중인 신청곡이 지워집니다.
 - 중복 학번 검사는 `studentIds/{학년도}_{학번}` 문서로 합니다. 가입·학적 수정 때 회원정보와 같은 batch로 만들어집니다.
 - 대기열 신청은 본인 uid로만, 밴 기간이 아닐 때만 가능합니다. 신청자 이름은 저장하지 않습니다.
 
@@ -71,3 +72,19 @@ npx firebase-tools deploy --only firestore:rules --project cbshub-76d52         
 | `npm run dev:test` | 테스트용 Firebase 프로젝트(cbshub-development)에 붙여 개발 서버 실행. `.env.devproject.local`에 그 프로젝트의 웹 설정 필요 |
 
 Vite + React 19 + MUI 9 + Firebase로 구성되어 있습니다.
+
+## 미접속 계정 자동 탈퇴
+
+개인정보 수집·이용 동의서대로, 1년 동안 접속하지 않은 계정은 1년이 되는 달의 다음 달 1일에 지웁니다. GitHub Actions(`.github/workflows/delete-inactive-accounts.yml`)가 매달 1일 09:00 KST에 `scripts/delete-inactive-accounts.mjs`를 실행합니다.
+
+- 접속 기준은 Firebase Auth의 가입·마지막 로그인·마지막 토큰 갱신 중 가장 늦은 시각입니다. 로그인 상태로 사이트를 열기만 해도 갱신됩니다.
+- 사이트 관리자(`administrator`)와 학번 9999 계정은 지우지 않습니다.
+- 인증은 키 없이 Workload Identity Federation(`github` 풀, master 브랜치만 허용)으로 `inactive-account-cleanup` 서비스 계정을 씁니다.
+- Actions 탭에서 수동 실행하면 기본은 dry run입니다. 로컬 dry run:
+
+```bash
+GOOGLE_ACCESS_TOKEN=$(gcloud auth print-access-token) QUOTA_PROJECT=cbshub-76d52 \
+  node scripts/delete-inactive-accounts.mjs cbshub-76d52 --now=2027-01-01
+```
+
+공개 저장소의 예약 workflow는 저장소에 60일 동안 활동이 없으면 GitHub이 끕니다. 이 workflow는 실행할 때마다 API로 자신을 다시 활성화해 그 타이머를 초기화하므로, 매달 돌기만 하면 꺼지지 않습니다.

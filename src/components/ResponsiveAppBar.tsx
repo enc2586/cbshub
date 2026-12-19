@@ -228,9 +228,9 @@ function ResponsiveAppBar({
             {user === undefined ? (
               <CircularProgress color='inherit' size='20px' thickness={5} />
             ) : user ? (
-              <Tooltip title='Open settings'>
+              <Tooltip title='내 계정'>
                 <IconButton onClick={handleOpenUserMenu} sx={{ p: 0 }}>
-                  <Avatar alt='Remy Sharp' />
+                  <Avatar alt='내 계정' />
                 </IconButton>
               </Tooltip>
             ) : (
@@ -258,6 +258,17 @@ function ResponsiveAppBar({
             >
               <MenuItem
                 onClick={() => {
+                  navigate('/account')
+                  handleCloseUserMenu()
+                }}
+              >
+                <ListItemIcon>
+                  <ManageAccountsIcon fontSize='small' />
+                </ListItemIcon>
+                <Typography sx={{ textAlign: 'center' }}>내 정보</Typography>
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
                   navigate('/signout')
                   handleCloseUserMenu()
                 }}
@@ -273,17 +284,6 @@ function ResponsiveAppBar({
                   로그아웃
                 </Typography>
               </MenuItem>
-              {/* <MenuItem
-                onClick={() => {
-                  navigate('/myaccount')
-                  handleCloseUserMenu()
-                }}
-              >
-                <ListItemIcon>
-                  <ManageAccountsIcon fontSize='small' />
-                </ListItemIcon>
-                <Typography textAlign='center'>내 계정</Typography>
-              </MenuItem> */}
               <MenuItem
                 onClick={() => {
                   setIsDarkTheme(!isDarkTheme)
