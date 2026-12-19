@@ -1,690 +1,951 @@
 import * as React from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
+  alpha,
   Backdrop,
   Box,
   Button,
-  Card,
   Checkbox,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Divider,
   IconButton,
-  LinearProgress,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  ListSubheader,
+  FormControlLabel,
+  InputAdornment,
   Paper,
   Slider,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
+  Tooltip,
   Typography,
-  Grid,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material'
-
-import SelectAllIcon from '@mui/icons-material/SelectAll'
-import DeselectIcon from '@mui/icons-material/Deselect'
-import HighlightAltIcon from '@mui/icons-material/HighlightAlt'
-import FlashOnIcon from '@mui/icons-material/FlashOn'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
-import TaskAltIcon from '@mui/icons-material/TaskAlt'
-import AcUnitIcon from '@mui/icons-material/AcUnit'
-import SettingsIcon from '@mui/icons-material/Settings'
-import DiscFullIcon from '@mui/icons-material/DiscFull'
-
-import { useUserData } from 'features/authentication'
-import { fetchReveillesQueue, getDefaultDormitory, getReveilleConfig } from 'utils/reveille'
+import {
+  AcUnit as AcUnitIcon,
+  ArrowBack as ArrowBackIcon,
+  ContentCopy as ContentCopyIcon,
+  FlashOn as FlashOnIcon,
+  ManageAccountsOutlined as ManagersIcon,
+  QueueMusic as QueueMusicIcon,
+  Settings as SettingsIcon,
+  TaskAlt as TaskAltIcon,
+} from '@mui/icons-material'
 import toast from 'react-hot-toast'
-import { db } from 'services/firestore'
 import {
   doc,
   FieldValue,
-  increment,
   serverTimestamp,
   Timestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { Dormitory } from 'types/dormitories'
-import {
-  CensoredMusic,
-  PlayedMusic,
-  QueuedMusic,
-  ReveilleConfig,
-} from 'features/reveille/types/reveille'
 
-// TODO: 빠르게 기숙사를 바꿨을 때 제대로 작동하나 확인
+import { useAuth, useUserData } from 'features/authentication'
+import { DormitoryToggle, useReveilleConfig, useReveilleQueue } from 'features/reveille'
+import { getDefaultDormitory } from 'features/reveille/utils/dormitory'
+import {
+  dayLabel,
+  describeLimit,
+  formatDuration,
+  getDailyLimits,
+  getMaxSongSeconds,
+  DEFAULT_MAX_SONG_SECONDS,
+  groupByDay,
+  groupSummary,
+  parseDuration,
+  scheduleQueue,
+} from 'features/reveille/utils/schedule'
+import ManagersDialog from 'features/reveille/components/ManagersDialog'
+import { EmptyState, ListSkeleton } from 'features/reveille/components/QueueList'
+import { DailyLimit, QueuedMusic, ReveilleConfig } from 'features/reveille/types/reveille'
+import { db } from 'services/firestore'
+import { Dormitory } from 'types/dormitories'
+
+const appliedFormatter = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  hour12: false,
+  timeZone: 'Asia/Seoul',
+})
+
+const defaultConfig: ReveilleConfig = {
+  bannedUsers: {},
+  maxReveilleApplies: { default: 5 },
+  playsPerDay: { sareum: 5, chungwoon: 5 },
+}
+
+const musicLabel = (music: QueuedMusic) => `${music.title} · ${music.artist}`
+const musicLine = (music: QueuedMusic) =>
+  music.duration ? `${musicLabel(music)} (${formatDuration(music.duration)})` : musicLabel(music)
+
+/**
+ * Moves the given queue items to `played` (or `censored`) in one batch.
+ * (The old per-user `reveillesApplied` decrement is gone: nothing read it, it was never
+ * incremented, and it made the whole batch fail when an applicant's account was deleted.)
+ */
+async function moveQueueItems(
+  dormitory: Dormitory,
+  items: QueuedMusic[],
+  target: 'played' | 'censored',
+  extra: Record<string, unknown>,
+  banUntil?: Date,
+) {
+  const batch = writeBatch(db)
+  for (const item of items) {
+    const { id, ...data } = item
+    batch.set(doc(db, 'reveille', dormitory, target, id), { ...data, ...extra })
+    batch.delete(doc(db, 'reveille', dormitory, 'queue', id))
+  }
+  if (banUntil) {
+    const updateData: { [k: string]: FieldValue | Timestamp } = {}
+    for (const user of new Set(items.map((item) => item.user))) {
+      updateData['bannedUsers.' + user] = Timestamp.fromDate(banUntil)
+    }
+    batch.update(doc(db, 'reveille', 'configuration'), updateData)
+  }
+  await batch.commit()
+}
 
 function ReveilleManagement() {
+  const navigate = useNavigate()
+  const theme = useTheme()
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'))
+  const user = useAuth()
   const userData = useUserData()
-  const reveilleConfigRef = doc(db, 'reveille', 'configuration')
+  const liveConfig = useReveilleConfig()
+  const config = liveConfig ?? defaultConfig
+  const queueState = useReveilleQueue()
 
-  React.useEffect(() => {
-    ;(async function () {
-      if (userData !== undefined && userData !== null) {
-        const defaultDormitory = getDefaultDormitory(userData)
-        setOriginalDormitory(defaultDormitory)
-        setDormitory(defaultDormitory)
-        await loadMusic(defaultDormitory)
-        setInitialLoading(false)
-
-        const reveilleConfig = await getReveilleConfig()
-        setReveilleConfig(reveilleConfig)
-        setNewReveilleConfig(reveilleConfig)
-      }
-    })()
-  }, [userData])
-  const [originalDormitory, setOriginalDormitory] = React.useState<Dormitory>('sareum')
-
-  const [intialLoading, setInitialLoading] = React.useState(true)
-
-  const handleDormitoryChange = (_event: React.MouseEvent<HTMLElement>, newValue: Dormitory) => {
-    if (newValue !== null) {
-      setDormitory(newValue)
-    }
-  }
   const [dormitory, setDormitory] = React.useState<Dormitory>('sareum')
+  const dormitoryTouched = React.useRef(false)
+  React.useEffect(() => {
+    if (userData && !dormitoryTouched.current) setDormitory(getDefaultDormitory(userData))
+  }, [userData])
+
+  const queue = queueState.data[dormitory]
+  const limit = getDailyLimits(liveConfig)[dormitory]
+  const maxSongSeconds = getMaxSongSeconds(liveConfig)
+  const scheduled = React.useMemo(() => scheduleQueue(queue, limit), [queue, limit])
+  const nextBatch = scheduled.filter((music) => music.day === 0)
+  const isAdmin = Boolean(userData?.authority.includes('administrator'))
+
+  // Selection is tracked by document id, so live updates never shift what is selected.
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
+  React.useEffect(() => setSelectedIds(new Set()), [dormitory])
+  const selected = scheduled.filter((music) => selectedIds.has(music.id))
+
+  const toggle = (ids: string[], on?: boolean) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      const turnOn = on ?? ids.some((id) => !next.has(id))
+      ids.forEach((id) => (turnOn ? next.add(id) : next.delete(id)))
+      return next
+    })
+
+  const [dialog, setDialog] = React.useState<null | 'played' | 'censor' | 'settings' | 'managers'>(
+    null,
+  )
+  const [dialogItems, setDialogItems] = React.useState<QueuedMusic[]>([])
+  const [busy, setBusy] = React.useState(false)
+
+  const copyTitles = async (items: QueuedMusic[]) => {
+    try {
+      await navigator.clipboard.writeText(items.map(musicLabel).join('\n'))
+      toast.success(`${items.length}곡을 복사했어요`)
+    } catch {
+      toast.error('클립보드에 복사하지 못했어요')
+    }
+  }
+
+  const requireSelection = () => {
+    if (selected.length === 0) {
+      toast.error('한 개 이상의 곡을 선택해주세요')
+      return false
+    }
+    return true
+  }
+
+  const openDialog = (kind: 'played' | 'censor', items: QueuedMusic[]) => {
+    setDialogItems(items)
+    setDialog(kind)
+  }
+
+  const processPlayed = async (copyFirst: boolean) => {
+    const items = dialogItems
+    if (copyFirst) await copyTitles(items)
+    setDialog(null)
+    setBusy(true)
+    const toastId = toast.loading('재생처리 중')
+    try {
+      await moveQueueItems(dormitory, items, 'played', { playedOn: serverTimestamp() })
+      toast.success(`${items.length}곡 재생처리에 성공했어요`, { id: toastId })
+      toggle(
+        items.map((i) => i.id),
+        false,
+      )
+    } catch {
+      toast.error('재생처리에 실패했어요', { id: toastId })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const processCensor = async (reason: string, banDays: number) => {
+    const items = dialogItems
+    setDialog(null)
+    setBusy(true)
+    const toastId = toast.loading(`${items.length}곡 검열 처리 중`)
+    let banUntil: Date | undefined
+    if (banDays > 0) {
+      banUntil = new Date()
+      banUntil.setDate(banUntil.getDate() + banDays)
+    }
+    try {
+      await moveQueueItems(
+        dormitory,
+        items,
+        'censored',
+        { censoredOn: serverTimestamp(), reason },
+        banUntil,
+      )
+      toast.success('검열처리 성공!', { id: toastId })
+      toggle(
+        items.map((i) => i.id),
+        false,
+      )
+    } catch {
+      toast.error('검열처리에 실패했어요', { id: toastId })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveConfig = async (next: SettingsValues) => {
+    setDialog(null)
+    setBusy(true)
+    // Older cached clients only read playsPerDay; keep it roughly in sync.
+    const legacyCount = (l: DailyLimit) => l.songs ?? Math.max(1, Math.round((l.minutes ?? 20) / 4))
+    try {
+      // Only touch the settings fields, so bans written meanwhile are never overwritten.
+      await updateDoc(doc(db, 'reveille', 'configuration'), {
+        'maxReveilleApplies.default': next.maxApplies,
+        dailyLimit: next.dailyLimit,
+        playsPerDay: {
+          sareum: legacyCount(next.dailyLimit.sareum),
+          chungwoon: legacyCount(next.dailyLimit.chungwoon),
+        },
+        maxSongSeconds: next.maxSongSeconds,
+      })
+      toast.success('설정을 업데이트했어요')
+    } catch {
+      toast.error('설정을 저장하지 못했어요')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const allSelected = scheduled.length > 0 && selected.length === scheduled.length
+
+  return (
+    <Stack spacing={2} sx={{ pb: isPhone && selected.length > 0 ? 10 : 0 }}>
+      {/* Header */}
+      <Paper sx={{ p: 2, borderRadius: 3 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+        >
+          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+            <IconButton aria-label='기상음악으로 돌아가기' onClick={() => navigate('/reveille')}>
+              <ArrowBackIcon />
+            </IconButton>
+            <Typography variant='h5' component='h1'>
+              기상음악 관리
+            </Typography>
+          </Stack>
+          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+            <DormitoryToggle
+              value={dormitory}
+              onChange={(next) => {
+                dormitoryTouched.current = true
+                setDormitory(next)
+              }}
+            />
+            <Tooltip title='관리자'>
+              <IconButton aria-label='관리자' onClick={() => setDialog('managers')}>
+                <ManagersIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title='설정'>
+              <IconButton aria-label='설정' onClick={() => setDialog('settings')}>
+                <SettingsIcon />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        </Stack>
+        <Stack direction='row' spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
+          <Chip size='small' label={`대기 ${queue.length}곡`} />
+          <Chip size='small' label={`하루 ${describeLimit(limit)}`} />
+          {maxSongSeconds && (
+            <Chip size='small' label={`곡 길이 ${formatDuration(maxSongSeconds)} 이하`} />
+          )}
+          <Chip size='small' label={`1인 신청 상한 ${config.maxReveilleApplies.default}곡`} />
+        </Stack>
+      </Paper>
+
+      {/* Today's batch: the one action managers do every morning */}
+      <Paper sx={{ p: 2, borderRadius: 3 }}>
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant='h6' component='h2'>
+              {dayLabel(0)}
+            </Typography>
+            {nextBatch.length > 0 && (
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                {groupSummary(nextBatch)}
+              </Typography>
+            )}
+            {nextBatch.length > 0 ? (
+              <Box component='ol' sx={{ m: 0, mt: 0.5, pl: 2.5, color: 'text.secondary' }}>
+                {nextBatch.map((music) => (
+                  <Typography component='li' variant='body2' key={music.id} noWrap>
+                    {musicLine(music)}
+                  </Typography>
+                ))}
+              </Box>
+            ) : (
+              <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                대기열이 비어 있어요.
+              </Typography>
+            )}
+          </Box>
+          <Button
+            variant='contained'
+            size='large'
+            startIcon={<FlashOnIcon />}
+            disabled={nextBatch.length === 0 || busy}
+            onClick={() => openDialog('played', nextBatch)}
+            sx={{ flexShrink: 0 }}
+          >
+            제목 복사 후 재생처리
+          </Button>
+        </Stack>
+      </Paper>
+
+      {/* Full queue */}
+      <Paper sx={{ borderRadius: 3 }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 2,
+            alignItems: 'center',
+            px: 1,
+            py: 0.5,
+            minHeight: 52,
+            // Opaque background (solid paper + tint) so rows never show through the sticky bar.
+            bgcolor: 'background.paper',
+            backgroundImage: selected.length
+              ? `linear-gradient(${alpha(theme.palette.primary.main, 0.24)}, ${alpha(theme.palette.primary.main, 0.24)})`
+              : 'inherit',
+            borderBottom: 1,
+            borderColor: 'divider',
+            borderRadius: '12px 12px 0 0',
+          }}
+        >
+          <Checkbox
+            checked={allSelected}
+            indeterminate={selected.length > 0 && !allSelected}
+            disabled={scheduled.length === 0}
+            onChange={() =>
+              toggle(
+                scheduled.map((m) => m.id),
+                !allSelected,
+              )
+            }
+            slotProps={{ input: { 'aria-label': '전체 선택' } }}
+          />
+          <Typography sx={{ flexGrow: 1, fontWeight: 600 }}>
+            {selected.length > 0 ? `${selected.length}곡 선택됨` : '전체 대기열'}
+          </Typography>
+          {!isPhone && (
+            <SelectionActions
+              disabled={busy}
+              onCopy={() => requireSelection() && copyTitles(selected)}
+              onPlayed={() => requireSelection() && openDialog('played', selected)}
+              onCensor={() => requireSelection() && openDialog('censor', selected)}
+            />
+          )}
+        </Stack>
+
+        {queueState.loading ? (
+          <ListSkeleton />
+        ) : scheduled.length === 0 ? (
+          <EmptyState icon={<QueueMusicIcon />} title='저런.. 한 곡도 없네요' />
+        ) : (
+          <List disablePadding>
+            {groupByDay(scheduled).map(({ day, items }) => {
+              const ids = items.map((m) => m.id)
+              const groupSelected = ids.filter((id) => selectedIds.has(id)).length
+              return (
+                <li key={day}>
+                  <Box component='ul' sx={{ p: 0 }}>
+                    <ListSubheader
+                      sx={{
+                        top: 52,
+                        zIndex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        pl: 1,
+                        bgcolor: 'background.paper',
+                        backgroundImage: 'inherit',
+                        borderBottom: 1,
+                        borderColor: 'divider',
+                        fontWeight: 700,
+                      }}
+                    >
+                      <Checkbox
+                        size='small'
+                        checked={groupSelected === ids.length}
+                        indeterminate={groupSelected > 0 && groupSelected < ids.length}
+                        onChange={() => toggle(ids)}
+                        slotProps={{ input: { 'aria-label': `${dayLabel(day)} 전체 선택` } }}
+                      />
+                      {dayLabel(day)}
+                      <Typography
+                        component='span'
+                        variant='caption'
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        {groupSummary(items)}
+                      </Typography>
+                    </ListSubheader>
+                    {items.map((music) => (
+                      <ListItem key={music.id} disablePadding>
+                        <ListItemButton
+                          onClick={() => toggle([music.id])}
+                          selected={selectedIds.has(music.id)}
+                          sx={{ pl: 1 }}
+                        >
+                          <ListItemIcon sx={{ minWidth: 42 }}>
+                            <Checkbox
+                              edge='start'
+                              checked={selectedIds.has(music.id)}
+                              tabIndex={-1}
+                              disableRipple
+                            />
+                          </ListItemIcon>
+                          <ListItemText
+                            primary={musicLabel(music)}
+                            secondary={[
+                              music.duration ? formatDuration(music.duration) : null,
+                              isAdmin ? music.userName : null,
+                              appliedFormatter.format(music.appliedOn),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                            slotProps={{ primary: { sx: { fontWeight: 600 } } }}
+                          />
+                        </ListItemButton>
+                      </ListItem>
+                    ))}
+                  </Box>
+                </li>
+              )
+            })}
+          </List>
+        )}
+      </Paper>
+
+      {/* Phone: thumb-reachable action bar */}
+      {isPhone && selected.length > 0 && (
+        <Paper
+          elevation={8}
+          sx={{
+            position: 'fixed',
+            left: 8,
+            right: 8,
+            bottom: 'calc(8px + env(safe-area-inset-bottom))',
+            zIndex: (t) => t.zIndex.appBar,
+            p: 1,
+            borderRadius: 3,
+          }}
+        >
+          <SelectionActions
+            fullWidth
+            disabled={busy}
+            onCopy={() => copyTitles(selected)}
+            onPlayed={() => openDialog('played', selected)}
+            onCensor={() => openDialog('censor', selected)}
+          />
+        </Paper>
+      )}
+
+      <PlayedDialog
+        open={dialog === 'played'}
+        items={dialogItems}
+        onClose={() => setDialog(null)}
+        onConfirm={processPlayed}
+      />
+      <CensorDialog
+        open={dialog === 'censor'}
+        items={dialogItems}
+        onClose={() => setDialog(null)}
+        onConfirm={processCensor}
+      />
+      <SettingsDialog
+        open={dialog === 'settings'}
+        config={config}
+        onClose={() => setDialog(null)}
+        onSave={saveConfig}
+      />
+      {user && (
+        <ManagersDialog
+          open={dialog === 'managers'}
+          currentUid={user.uid}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      <Backdrop open={busy} sx={{ color: '#fff', zIndex: (t) => t.zIndex.drawer + 1 }}>
+        <CircularProgress color='inherit' />
+      </Backdrop>
+    </Stack>
+  )
+}
+
+function SelectionActions({
+  onCopy,
+  onPlayed,
+  onCensor,
+  disabled,
+  fullWidth,
+}: {
+  onCopy: () => void
+  onPlayed: () => void
+  onCensor: () => void
+  disabled?: boolean
+  fullWidth?: boolean
+}) {
+  return (
+    <Stack direction='row' spacing={1} sx={{ width: fullWidth ? '100%' : undefined }}>
+      <Button
+        size='small'
+        variant='outlined'
+        startIcon={<ContentCopyIcon />}
+        onClick={onCopy}
+        disabled={disabled}
+        fullWidth={fullWidth}
+      >
+        복사
+      </Button>
+      <Button
+        size='small'
+        variant='contained'
+        startIcon={<TaskAltIcon />}
+        onClick={onPlayed}
+        disabled={disabled}
+        fullWidth={fullWidth}
+      >
+        재생처리
+      </Button>
+      <Button
+        size='small'
+        variant='contained'
+        color='error'
+        startIcon={<AcUnitIcon />}
+        onClick={onCensor}
+        disabled={disabled}
+        fullWidth={fullWidth}
+      >
+        검열
+      </Button>
+    </Stack>
+  )
+}
+
+function MusicListPreview({ items }: { items: QueuedMusic[] }) {
+  return (
+    <Paper variant='outlined' sx={{ p: 1.5, maxHeight: 240, overflowY: 'auto' }}>
+      {items.map((item) => (
+        <Typography key={item.id} variant='body2'>
+          {musicLine(item)}
+        </Typography>
+      ))}
+    </Paper>
+  )
+}
+
+function PlayedDialog({
+  open,
+  items,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean
+  items: QueuedMusic[]
+  onClose: () => void
+  onConfirm: (copyFirst: boolean) => void
+}) {
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth='sm'>
+      <DialogTitle>{items.length}곡을 재생처리할까요?</DialogTitle>
+      <DialogContent>
+        <DialogContentText variant='body2' sx={{ mb: 1.5 }}>
+          재생처리한 곡은 대기열에서 빠지고 되돌릴 수 없어요.
+        </DialogContentText>
+        <MusicListPreview items={items} />
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+        <Button onClick={onClose}>취소</Button>
+        <Button onClick={() => onConfirm(false)}>재생처리만</Button>
+        <Button variant='contained' startIcon={<ContentCopyIcon />} onClick={() => onConfirm(true)}>
+          제목 복사 및 재생처리
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+const banMarks = [
+  { value: 0, label: '없음' },
+  { value: 3, label: '3일' },
+  { value: 7, label: '1주' },
+  { value: 14, label: '2주' },
+]
+
+function CensorDialog({
+  open,
+  items,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean
+  items: QueuedMusic[]
+  onClose: () => void
+  onConfirm: (reason: string, banDays: number) => void
+}) {
+  const [reason, setReason] = React.useState('')
+  const [banDays, setBanDays] = React.useState(3)
+  const [acknowledged, setAcknowledged] = React.useState(false)
+  React.useEffect(() => {
+    if (open) {
+      setReason('')
+      setBanDays(3)
+      setAcknowledged(false)
+    }
+  }, [open])
+
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth='sm'>
+      <DialogTitle>{items.length}곡 검열</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2.5}>
+          <MusicListPreview items={items} />
+          <TextField
+            autoFocus
+            label='검열 사유 (학생들에게 공개돼요)'
+            fullWidth
+            multiline
+            minRows={2}
+            variant='outlined'
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <Box sx={{ px: 1 }}>
+            <Typography variant='body2' sx={{ mb: 1 }}>
+              신청자 신청 제한: <b>{banDays === 0 ? '없음' : `${banDays}일`}</b>
+            </Typography>
+            <Slider
+              value={banDays}
+              onChange={(_, value) => setBanDays(value as number)}
+              step={1}
+              valueLabelDisplay='auto'
+              marks={banMarks}
+              min={0}
+              max={14}
+            />
+          </Box>
+          <Stack
+            direction='row'
+            component='label'
+            sx={{ alignItems: 'center', cursor: 'pointer', color: 'error.main' }}
+          >
+            <Checkbox
+              color='error'
+              checked={acknowledged}
+              onChange={(e) => setAcknowledged(e.target.checked)}
+            />
+            <Typography variant='body2'>검열과 신청 제한은 되돌릴 수 없음을 확인했어요.</Typography>
+          </Stack>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>취소</Button>
+        <Button
+          color='error'
+          variant='contained'
+          disabled={!acknowledged || reason.trim() === ''}
+          onClick={() => onConfirm(reason.trim(), banDays)}
+        >
+          검열 적용
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+const applyMarks = [
+  { value: 1, label: '1곡' },
+  { value: 5, label: '5곡' },
+  { value: 10, label: '10곡' },
+]
+
+type SettingsValues = {
+  maxApplies: number
+  dailyLimit: Record<Dormitory, DailyLimit>
+  maxSongSeconds: number | null
+}
+
+type LimitDraft = { songsOn: boolean; songs: string; minutesOn: boolean; minutes: string }
+
+const toDraft = (limit: DailyLimit): LimitDraft => ({
+  songsOn: Boolean(limit.songs),
+  songs: String(limit.songs ?? 5),
+  minutesOn: Boolean(limit.minutes),
+  minutes: String(limit.minutes ?? 20),
+})
+
+const positiveInt = (value: string) => {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 && n <= 999 ? n : null
+}
+
+const fromDraft = (draft: LimitDraft): DailyLimit | null => {
+  const songs = draft.songsOn ? positiveInt(draft.songs) : null
+  const minutes = draft.minutesOn ? positiveInt(draft.minutes) : null
+  if (draft.songsOn && songs === null) return null
+  if (draft.minutesOn && minutes === null) return null
+  if (songs === null && minutes === null) return null
+  return { songs, minutes }
+}
+
+const dormitoryLabels: Record<Dormitory, string> = { sareum: '사름학사', chungwoon: '청운학사' }
+
+function SettingsDialog({
+  open,
+  config,
+  onClose,
+  onSave,
+}: {
+  open: boolean
+  config: ReveilleConfig
+  onClose: () => void
+  onSave: (values: SettingsValues) => void
+}) {
+  const theme = useTheme()
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'))
+  const [maxApplies, setMaxApplies] = React.useState(5)
+  const [limits, setLimits] = React.useState<Record<Dormitory, LimitDraft>>({
+    sareum: toDraft({ songs: 5, minutes: null }),
+    chungwoon: toDraft({ songs: 5, minutes: null }),
+  })
+  const [maxOn, setMaxOn] = React.useState(false)
+  const [maxText, setMaxText] = React.useState(formatDuration(DEFAULT_MAX_SONG_SECONDS))
 
   React.useEffect(() => {
-    ;(async function () {
-      if (!intialLoading) {
-        loadMusic(dormitory)
-      }
-    })()
-  }, [dormitory])
+    if (!open) return
+    const current = getDailyLimits(config)
+    const max = getMaxSongSeconds(config)
+    setMaxApplies(config.maxReveilleApplies.default)
+    setLimits({ sareum: toDraft(current.sareum), chungwoon: toDraft(current.chungwoon) })
+    setMaxOn(Boolean(max))
+    setMaxText(formatDuration(max ?? DEFAULT_MAX_SONG_SECONDS))
+  }, [open, config])
 
-  const loadMusic = async (dormitory: Dormitory) => {
-    setQueueLoading(true)
-    const queueList = await fetchReveillesQueue(dormitory)
-    setQueue(queueList)
-    setChecked([])
-    setQueueLoading(false)
+  const parsed = {
+    sareum: fromDraft(limits.sareum),
+    chungwoon: fromDraft(limits.chungwoon),
   }
-  const handleLoadClick = () => {
-    loadMusic(dormitory)
-  }
-  const [queue, setQueue] = React.useState<QueuedMusic[]>([])
+  const maxSeconds = maxOn ? parseDuration(maxText) : null
+  const maxValid = !maxOn || (maxSeconds !== null && maxSeconds >= 60)
+  const valid = parsed.sareum !== null && parsed.chungwoon !== null && maxValid
 
-  const [isQueueLoading, setQueueLoading] = React.useState(true)
+  const update = (dorm: Dormitory, patch: Partial<LimitDraft>) =>
+    setLimits((prev) => ({ ...prev, [dorm]: { ...prev[dorm], ...patch } }))
 
-  const handleMusicToggle = (value: number) => () => {
-    const currentIndex = checked.indexOf(value)
-    const newChecked = [...checked]
-
-    if (currentIndex === -1) {
-      newChecked.push(value)
-      newChecked.sort()
-    } else {
-      newChecked.splice(currentIndex, 1)
-    }
-    setChecked(newChecked)
-  }
-  const [checked, setChecked] = React.useState<number[]>([])
-
-  React.useEffect(() => {
-    const titles: string[] = []
-    checked.map((item) => {
-      titles.push(queue[item].title + ' · ' + queue[item].artist)
-    })
-
-    setCheckedMusicStrings(titles)
-  }, [checked])
-  const [checkedMusicStrings, setCheckedMusicStrings] = React.useState<string[]>([])
-
-  const handleDailyCopyAndPlay = () => {
-    if (queue.length > 0) {
-      handleDailySelect()
-      setPlayedDialogOpen(true)
-    } else {
-      toast.error('곡이 하나도 없어요')
-    }
-  }
-
-  const handleSelectAllClick = () => {
-    if (checked.length === 0) {
-      const allChecked = Array.from({ length: queue.length }, (_, i) => i)
-      setChecked(allChecked)
-    } else {
-      setChecked([])
-    }
-  }
-
-  const handleDailySelect = () => {
-    if (queue.length >= reveilleConfig.playsPerDay[dormitory])
-      setChecked(Array.from({ length: reveilleConfig.playsPerDay[dormitory] }, (_, i) => i))
-    else setChecked(Array.from({ length: queue.length }, (_, i) => i))
-  }
-
-  const handleCopyClick = () => {
-    const targets = checked
-
-    if (targets.length > 0) {
-      navigator.clipboard.writeText(checkedMusicStrings.join('\n'))
-      toast.success(String(targets.length) + '곡을 복사했어요')
-    } else {
-      toast.error('한 개 이상의 곡을 선택해주세요')
-    }
-  }
-
-  const handlePlayedClick = () => {
-    if (checked.length > 0) {
-      setPlayedDialogOpen(true)
-    } else {
-      toast.error('한 개 이상의 곡을 선택해주세요')
-    }
-  }
-  const handlePlayedClose = () => {
-    setPlayedDialogOpen(false)
-  }
-  const handlePlayedProcess = async () => {
-    const targets = [...checked]
-    const targetDormitory = dormitory
-    setPlayedDialogOpen(false)
-    const playedSetToastId = toast.loading('재생처리중')
-    await playedSet(targets, targetDormitory)
-    toast.success(String(targets.length) + '곡 재생처리에 성공했어요', { id: playedSetToastId })
-    loadMusic(dormitory)
-  }
-  const handleCopyAndPlayedProcess = async () => {
-    handleCopyClick()
-    handlePlayedProcess()
-  }
-  const [playedDialogOpen, setPlayedDialogOpen] = React.useState(false)
-
-  const playedSet = async (targets: number[], dormitory: Dormitory) => {
-    const playedData: { [k: string]: any } = {}
-    targets.map((index) => {
-      const musicData: Omit<Omit<PlayedMusic, 'id'>, 'playedOn'> & {
-        playedOn?: FieldValue
-        id?: string
-      } = { ...queue[index], playedOn: serverTimestamp() }
-      const musicId = musicData.id as string
-      delete musicData.id
-
-      playedData[musicId] = musicData as Omit<Omit<PlayedMusic, 'id'>, 'playedOn'> & {
-        playedOn: FieldValue
-      }
-    })
-
-    const batch = writeBatch(db)
-    for (const key in playedData) {
-      const playedMusicRef = doc(db, 'reveille', dormitory, 'played', key)
-      batch.set(playedMusicRef, playedData[key])
-
-      const queueMusicRef = doc(db, 'reveille', dormitory, 'queue', key)
-      batch.delete(queueMusicRef)
-
-      const userRef = doc(db, 'user', playedData[key].user)
-      batch.update(userRef, { reveillesApplied: increment(-1) })
-    }
-
-    await batch.commit()
-  }
-
-  const [CensorAskDialogOpen, setCensorAskDialogOpen] = React.useState(false)
-
-  const handleCensorClick = () => {
-    if (checked.length > 0) {
-      setCensorAskDialogOpen(true)
-    } else {
-      toast.error('한 개 이상의 곡을 선택해주세요')
-    }
-  }
-  const handleCensorAskProcess = () => {
-    setCensorAskDialogOpen(false)
-    setCensorProcessDialogOpen(true)
-  }
-
-  const [censorReason, setCensorReason] = React.useState('')
-  const [banPeriod, setBanPeriod] = React.useState(3)
-
-  const handleCensorProcessClose = () => {
-    setCensorReason('')
-    setBanPeriod(3)
-
-    setCensorProcessDialogOpen(false)
-  }
-  const handleCensorProcessStart = async () => {
-    if (censorReason === '') {
-      toast.error('검열 사유를 작성해주세요')
-      return
-    }
-
-    handleCensorProcessClose()
-
-    const targets = [...checked]
-    const reason = censorReason
-    const period = banPeriod
-    setCensorReason('')
-    setBanPeriod(3)
-    const censorProcessToastId = toast.loading(targets.length + '곡 검열 처리중')
-
-    const censoredData: { [k: string]: any } = {}
-    const targetUsers: string[] = []
-    targets.map((index) => {
-      const musicData: Omit<Omit<CensoredMusic, 'id'>, 'censoredOn'> & {
-        censoredOn?: FieldValue
-        id?: string
-      } = { ...queue[index], censoredOn: serverTimestamp(), reason: reason }
-      const musicId = musicData.id as string
-      delete musicData.id
-
-      censoredData[musicId] = musicData
-      if (!targetUsers.includes(musicData.user)) targetUsers.push(musicData.user)
-    })
-
-    const batch = writeBatch(db)
-    for (const key in censoredData) {
-      const censoredMusicRef = doc(db, 'reveille', dormitory, 'censored', key)
-      batch.set(censoredMusicRef, censoredData[key])
-
-      const queueMusicRef = doc(db, 'reveille', dormitory, 'queue', key)
-      batch.delete(queueMusicRef)
-
-      const userRef = doc(db, 'user', censoredData[key].user)
-      batch.update(userRef, { reveillesApplied: increment(-1) })
-    }
-    if (period !== 0) {
-      const banDueDate = new Date()
-      banDueDate.setDate(banDueDate.getDate() + period)
-
-      const updateData: { [k: string]: FieldValue } = {}
-      for (const user of targetUsers) {
-        updateData['bannedUsers.' + user] = Timestamp.fromDate(banDueDate)
-      }
-      batch.update(reveilleConfigRef, updateData)
-    }
-
-    await batch.commit()
-    toast.success('검열처리 성공!', { id: censorProcessToastId })
-
-    loadMusic(dormitory)
-  }
-  const [CensorProcessDialogOpen, setCensorProcessDialogOpen] = React.useState(false)
-
-  const dayMarks = [
-    { value: 0, label: '0일' },
-    { value: 3, label: '3일' },
-    { value: 7, label: '1주' },
-    { value: 14, label: '2주' },
-  ]
-  const musicMarks = [
-    { value: 1, label: '1곡' },
-    { value: 3, label: '' },
-    { value: 2, label: '' },
-    { value: 4, label: '' },
-    { value: 5, label: '5곡' },
-    { value: 6, label: '' },
-    { value: 7, label: '' },
-    { value: 8, label: '' },
-    { value: 9, label: '' },
-    { value: 10, label: '10곡' },
-  ]
-
-  const handleSettingsClick = async () => {
-    setConfigOpen(true)
-    setNewReveilleConfig(reveilleConfig)
-  }
-
-  const [reveilleConfig, setReveilleConfig] = React.useState<ReveilleConfig>({
-    bannedUsers: {},
-    maxReveilleApplies: { default: 5 },
-    playsPerDay: {
-      sareum: 5,
-      chungwoon: 5,
-    },
-  })
-  const [newReveilleConfig, setNewReveilleConfig] = React.useState<ReveilleConfig>({
-    bannedUsers: {},
-    maxReveilleApplies: { default: 5 },
-    playsPerDay: {
-      sareum: 5,
-      chungwoon: 5,
-    },
-  })
-  const [configOpen, setConfigOpen] = React.useState(false)
-  const [isConfigApplying, setConfigApplying] = React.useState(false)
-
-  const handleConfigApplyClick = async () => {
-    setConfigOpen(false)
-    setConfigApplying(true)
-
-    await updateDoc(reveilleConfigRef, newReveilleConfig)
-
-    setConfigApplying(false)
-    setReveilleConfig(newReveilleConfig)
-    toast.success('설정을 업데이트했어요')
+  const limitRow = (dorm: Dormitory) => {
+    const draft = limits[dorm]
+    const invalid = parsed[dorm] === null
+    return (
+      <Box key={dorm}>
+        <Typography sx={{ fontWeight: 700, mb: 0.5 }}>{dormitoryLabels[dorm]}</Typography>
+        <Stack spacing={1}>
+          <LimitField
+            label='곡 수'
+            unit='곡'
+            checked={draft.songsOn}
+            value={draft.songs}
+            onToggle={(songsOn) => update(dorm, { songsOn })}
+            onChange={(songs) => update(dorm, { songs })}
+            error={draft.songsOn && positiveInt(draft.songs) === null}
+          />
+          <LimitField
+            label='총 길이'
+            unit='분'
+            checked={draft.minutesOn}
+            value={draft.minutes}
+            onToggle={(minutesOn) => update(dorm, { minutesOn })}
+            onChange={(minutes) => update(dorm, { minutes })}
+            error={draft.minutesOn && positiveInt(draft.minutes) === null}
+          />
+          {invalid && !draft.songsOn && !draft.minutesOn && (
+            <Typography variant='caption' sx={{ color: 'error.main' }}>
+              기준을 하나 이상 골라주세요.
+            </Typography>
+          )}
+        </Stack>
+      </Box>
+    )
   }
 
   return (
-    <Box>
-      <Paper>
-        <Stack spacing={2} sx={{ p: 2 }}>
-          <Stack direction='row' alignItems='center' justifyContent='space-between'>
-            <Typography variant='h5'>기상음악 관리</Typography>
-            <Stack direction='row' spacing={1} alignItems='center'>
-              <ToggleButtonGroup
-                color='primary'
-                sx={{ height: '30px' }}
-                value={dormitory}
-                exclusive
-                onChange={handleDormitoryChange}
-              >
-                <ToggleButton value='chungwoon'>청운</ToggleButton>
-                <ToggleButton value='sareum'>사름</ToggleButton>
-              </ToggleButtonGroup>
-              <IconButton size='small' onClick={handleSettingsClick}>
-                <SettingsIcon />
-              </IconButton>
-            </Stack>
-          </Stack>
-          <Box m={-2}>
-            <Grid container direction='row-reverse' spacing={2}>
-              <Grid item sm={3} xs={12}>
-                <Grid container justifyContent='center' alignItems='stretch' spacing={1}>
-                  <Grid item xs={12}>
-                    <Button
-                      onClick={handleDailyCopyAndPlay}
-                      variant='contained'
-                      startIcon={<FlashOnIcon />}
-                      fullWidth
-                    >
-                      첫 {reveilleConfig.playsPerDay[dormitory]}개 제목 복사 후 재생처리
-                    </Button>
-                  </Grid>
-                  <Grid item xs={12}>
-                    <Divider />
-                  </Grid>
-                  <Grid item xs={6} sm={12}>
-                    <Button
-                      variant='outlined'
-                      startIcon={checked.length === 0 ? <SelectAllIcon /> : <DeselectIcon />}
-                      onClick={handleSelectAllClick}
-                      fullWidth
-                    >
-                      모두 {checked.length === 0 ? '선택' : '해제'}
-                    </Button>
-                  </Grid>
-                  <Grid item xs={6} sm={12}>
-                    <Button
-                      variant='outlined'
-                      startIcon={<HighlightAltIcon />}
-                      onClick={handleDailySelect}
-                      fullWidth
-                    >
-                      첫 {reveilleConfig.playsPerDay[dormitory]}개 선택
-                    </Button>
-                  </Grid>
-                  <Grid item xs={6} sm={12}>
-                    <Button
-                      variant='contained'
-                      startIcon={<ContentCopyIcon />}
-                      onClick={handleCopyClick}
-                      fullWidth
-                    >
-                      제목 복사
-                    </Button>
-                  </Grid>
-                  <Grid item xs={6} sm={12}>
-                    <Button
-                      variant='contained'
-                      startIcon={<TaskAltIcon />}
-                      onClick={handlePlayedClick}
-                      fullWidth
-                    >
-                      재생처리
-                    </Button>
-                  </Grid>
-                  <Grid item xs={12}>
-                    <Button
-                      variant='contained'
-                      startIcon={<AcUnitIcon />}
-                      color='error'
-                      onClick={handleCensorClick}
-                      fullWidth
-                    >
-                      검열처리
-                    </Button>
-                  </Grid>
-                </Grid>
-              </Grid>
-              <Grid item sm={9} xs={12}>
-                <Card>
-                  <Box sx={{ height: '4px' }}>{isQueueLoading ? <LinearProgress /> : null}</Box>
-                  <Box sx={{ height: '600px', overflow: 'auto' }}>
-                    <List dense>
-                      {queue.length === 0 ? (
-                        <Stack
-                          spacing={1}
-                          alignItems='center'
-                          justifyContent='center'
-                          sx={{ height: '500px' }}
-                        >
-                          <DiscFullIcon sx={{ fontSize: 40, color: 'text.disabled' }} />
-                          <Typography sx={{ color: 'text.disabled' }}>
-                            저런.. 한 곡도 없네요
-                          </Typography>
-                        </Stack>
-                      ) : (
-                        queue.map((item, index) => {
-                          const formatter = new Intl.DateTimeFormat('ko-KR', {
-                            month: 'long',
-                            day: 'numeric',
-                            hour: 'numeric',
-                            minute: 'numeric',
-                            hour12: false,
-                            timeZone: 'Asia/Seoul',
-                          })
-                          const secondaryText = userData?.authority.includes('administrator')
-                            ? item.userName + ' · ' + formatter.format(item.appliedOn)
-                            : formatter.format(item.appliedOn)
-                          return (
-                            <ListItem disablePadding key={index}>
-                              <ListItemButton onClick={handleMusicToggle(index)}>
-                                <ListItemIcon>
-                                  <Checkbox checked={checked.indexOf(index) !== -1} disableRipple />
-                                </ListItemIcon>
-                                <ListItemText
-                                  primary={item.title + ' · ' + item.artist}
-                                  secondary={secondaryText}
-                                />
-                              </ListItemButton>
-                            </ListItem>
-                          )
-                        })
-                      )}
-                    </List>
-                  </Box>
-                </Card>
-              </Grid>
-            </Grid>
-          </Box>
-        </Stack>
-      </Paper>
-      <Dialog open={playedDialogOpen}>
-        <DialogTitle>경고: 되돌릴 수 없는 작업</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            아래 <b>{checked.length}곡을 재생처리</b>할까요?
-            <br />
-            <br />
-          </DialogContentText>
-          <Paper sx={{ p: 2 }}>
-            {checkedMusicStrings.map((item, index) => (
-              <Typography key={index}>{item}</Typography>
-            ))}
-          </Paper>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handlePlayedClose}>취소</Button>
-          <Button onClick={handleCopyAndPlayedProcess}>제목 복사 및 재생처리</Button>
-          <Button onClick={handlePlayedProcess} variant='contained'>
-            재생처리
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={CensorAskDialogOpen}>
-        <DialogTitle>경고: 되돌릴 수 없는 작업</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            한 번 처리하면 되돌릴 수 없습니다. 정말 아래 <b>{checked.length}곡을 검열</b>
-            하시겠습니까?
-            <br />
-            <br />
-          </DialogContentText>
-          <Paper sx={{ p: 2 }}>
-            {checkedMusicStrings.map((item, index) => (
-              <Typography key={index}>{item}</Typography>
-            ))}
-          </Paper>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCensorAskDialogOpen(false)}>취소</Button>
-          <Button onClick={handleCensorAskProcess} color='error' variant='contained'>
-            되돌릴 수 없음을 확인함
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={CensorProcessDialogOpen}>
-        <DialogTitle>검열 세부정보 작성</DialogTitle>
-        <DialogContent>
-          <Stack spacing={3}>
-            <Paper sx={{ p: 2 }}>
-              {checkedMusicStrings.map((item, index) => (
-                <Typography key={index}>{item}</Typography>
-              ))}
-            </Paper>
-            <Stack>
-              <DialogContentText>
-                위 {checked.length}곡의 검열 사유를 작성하십시오.
-              </DialogContentText>
-              <TextField
-                autoFocus
-                margin='dense'
-                label='검열 사유'
-                fullWidth
-                multiline
-                variant='filled'
-                value={censorReason}
-                onChange={(e) => setCensorReason(e.target.value)}
-              />
-            </Stack>
-            <Stack>
-              <DialogContentText>
-                신청자를 최대 14일간 밴할 수 있습니다. 기간을 선택하십시오.
-              </DialogContentText>
-
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth='xs' fullScreen={isPhone}>
+      <DialogTitle>기상음악 설정</DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={3}>
+          <Box>
+            <Typography variant='subtitle2' sx={{ mb: 1 }}>
+              1인 신청 상한
+            </Typography>
+            <Box sx={{ px: 1 }}>
               <Slider
-                value={banPeriod}
-                onChange={(_, value) => setBanPeriod(value as number)}
+                value={maxApplies}
+                onChange={(_, v) => setMaxApplies(Number(v))}
                 step={1}
+                marks={applyMarks}
                 valueLabelDisplay='auto'
-                marks={dayMarks}
-                min={0}
-                max={14}
-              />
-            </Stack>
-            <DialogContentText>
-              <b>주의: 밴은 되돌릴 수 없습니다.</b>
-            </DialogContentText>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCensorProcessClose}>취소</Button>
-          <Button onClick={handleCensorProcessStart} color='error' variant='contained'>
-            적용
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={configOpen} onClose={() => setConfigOpen(false)}>
-        <DialogContent>
-          <Stack spacing={4}>
-            <Stack spacing={1}>
-              <Typography variant='h6'>사용자 음악 신청 상한</Typography>
-              <Slider
-                value={newReveilleConfig.maxReveilleApplies.default}
-                onChange={(_, value) =>
-                  setNewReveilleConfig({
-                    ...newReveilleConfig,
-                    maxReveilleApplies: {
-                      ...newReveilleConfig.maxReveilleApplies,
-                      default: Number(value),
-                    },
-                  })
-                }
-                step={1}
-                valueLabelDisplay='auto'
-                marks={musicMarks}
                 min={1}
                 max={10}
               />
-            </Stack>
-            <Stack spacing={1}>
-              <Typography variant='h6'>일일 음악 재생 추정치</Typography>
-              <Stack direction='row'>
-                <Typography sx={{ width: '50px', mt: '3px' }}>
-                  <b>사름</b>
-                </Typography>
-                <Slider
-                  value={newReveilleConfig.playsPerDay.sareum}
-                  onChange={(_, value) =>
-                    setNewReveilleConfig({
-                      ...newReveilleConfig,
-                      playsPerDay: { ...newReveilleConfig.playsPerDay, sareum: Number(value) },
-                    })
-                  }
-                  step={1}
-                  valueLabelDisplay='auto'
-                  marks={musicMarks}
-                  min={1}
-                  max={10}
-                />
-              </Stack>
-              <Stack direction='row'>
-                <Typography sx={{ width: '50px', mt: '3px' }}>
-                  <b>청운</b>
-                </Typography>
-                <Slider
-                  value={newReveilleConfig.playsPerDay.chungwoon}
-                  onChange={(_, value) =>
-                    setNewReveilleConfig({
-                      ...newReveilleConfig,
-                      playsPerDay: { ...newReveilleConfig.playsPerDay, chungwoon: Number(value) },
-                    })
-                  }
-                  step={1}
-                  valueLabelDisplay='auto'
-                  marks={musicMarks}
-                  min={1}
-                  max={10}
-                />
-              </Stack>
-            </Stack>
-            <DialogContentText>적용 버튼을 눌러야 적용됩니다.</DialogContentText>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfigOpen(false)}>취소</Button>
-          <Button variant='contained' onClick={handleConfigApplyClick}>
-            설정 적용
-          </Button>
-        </DialogActions>
-      </Dialog>
+            </Box>
+          </Box>
 
-      <Backdrop
-        sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }}
-        open={isConfigApplying}
-      >
-        <CircularProgress color='inherit' />
-      </Backdrop>
-    </Box>
+          <Box>
+            <Typography variant='subtitle2'>하루 재생량</Typography>
+            <Typography
+              variant='caption'
+              sx={{ display: 'block', color: 'text.secondary', mb: 1.5 }}
+            >
+              둘 다 켜면 먼저 닿는 기준까지 재생해요. 길이를 모르는 곡은 4분으로 계산해요.
+            </Typography>
+            <Stack spacing={2}>{(['sareum', 'chungwoon'] as Dormitory[]).map(limitRow)}</Stack>
+          </Box>
+
+          <Box>
+            <Typography variant='subtitle2' sx={{ mb: 1 }}>
+              곡 길이 상한
+            </Typography>
+            <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <Checkbox
+                checked={maxOn}
+                onChange={(e) => setMaxOn(e.target.checked)}
+                slotProps={{ input: { 'aria-label': '곡 길이 상한 사용' } }}
+                sx={{ ml: -1 }}
+              />
+              <TextField
+                size='small'
+                value={maxText}
+                onChange={(e) => setMaxText(e.target.value)}
+                disabled={!maxOn}
+                error={!maxValid}
+                placeholder='6:00'
+                sx={{ width: 96 }}
+                slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': '곡 길이 상한' } }}
+              />
+              <Typography variant='body2' sx={{ color: maxOn ? 'text.primary' : 'text.disabled' }}>
+                보다 긴 곡은 신청 불가
+              </Typography>
+            </Stack>
+          </Box>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>취소</Button>
+        <Button
+          variant='contained'
+          disabled={!valid}
+          onClick={() =>
+            onSave({
+              maxApplies,
+              dailyLimit: { sareum: parsed.sareum!, chungwoon: parsed.chungwoon! },
+              maxSongSeconds: maxOn ? maxSeconds : null,
+            })
+          }
+        >
+          설정 적용
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}
+
+function LimitField({
+  label,
+  unit,
+  checked,
+  value,
+  error,
+  onToggle,
+  onChange,
+}: {
+  label: string
+  unit: string
+  checked: boolean
+  value: string
+  error: boolean
+  onToggle: (checked: boolean) => void
+  onChange: (value: string) => void
+}) {
+  return (
+    <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+      <FormControlLabel
+        control={<Checkbox checked={checked} onChange={(e) => onToggle(e.target.checked)} />}
+        label={label}
+        sx={{ width: 110, flexShrink: 0, mr: 0 }}
+      />
+      <TextField
+        size='small'
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        disabled={!checked}
+        error={error}
+        sx={{ width: 110 }}
+        slotProps={{
+          htmlInput: { inputMode: 'numeric', 'aria-label': `${label} (${unit})` },
+          input: { endAdornment: <InputAdornment position='end'>{unit}</InputAdornment> },
+        }}
+      />
+    </Stack>
   )
 }
 

@@ -94,7 +94,12 @@ function Meal() {
   return (
     <Paper sx={{ p: 2 }}>
       <Stack spacing={2}>
-        <Stack direction='row' alignItems='center' justifyContent='space-between'>
+        <Stack
+          direction='row'
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}>
           <Typography variant='h5'>급식</Typography>
 
           <Stack direction='row' spacing={1}>
@@ -108,7 +113,12 @@ function Meal() {
         </Stack>
         <Paper sx={{ p: 2, backgroundColor: 'secondaryBackground.main' }} elevation={0}>
           <Stack spacing={1}>
-            <Stack direction='row' alignItems='center' justifyContent='space-between'>
+            <Stack
+              direction='row'
+              sx={{
+                alignItems: 'center',
+                justifyContent: 'space-between'
+              }}>
               <Typography>
                 <b>
                   {Number(targetMeal.ymd.slice(4, 6))}월 {Number(targetMeal.ymd.slice(6, 8))}일 (
@@ -120,7 +130,9 @@ function Meal() {
               {!isMealLoading ? (
                 mealShowData ? (
                   <Paper sx={{ px: 1 }} elevation={0}>
-                    <Typography fontSize={15}>{mealShowData.calorie} kCal</Typography>
+                    <Typography sx={{
+                      fontSize: 15
+                    }}>{mealShowData.calorie} kCal</Typography>
                   </Paper>
                 ) : null
               ) : (
@@ -131,10 +143,12 @@ function Meal() {
             {!isMealLoading ? (
               mealShowData === undefined ? (
                 <Stack
-                  alignItems='center'
-                  justifyContent='center'
-                  sx={{ width: '100%', height: '150px' }}
-                >
+                  sx={{
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '100%',
+                    height: '150px'
+                  }}>
                   <Typography>급식 정보가 없어요</Typography>
                 </Stack>
               ) : (
@@ -158,7 +172,7 @@ function Meal() {
         </Paper>
       </Stack>
     </Paper>
-  )
+  );
 }
 
 export default Meal

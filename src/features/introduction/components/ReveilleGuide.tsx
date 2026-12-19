@@ -59,19 +59,19 @@ function ReveilleGuide() {
           아래는 재생처리/ 검열처리 안내창과 관리자설정 창 입니다.
         </Typography>
         <Grid container columns={{ xs: 1, sm: 3 }} spacing={1}>
-          <Grid item xs={1}>
+          <Grid size={1}>
             <img
               src={reveillePlayedImage}
               style={{ width: '100%', borderRadius: '10px', maxWidth: '300px' }}
             />
           </Grid>
-          <Grid item xs={1}>
+          <Grid size={1}>
             <img
               src={reveilleBanImage}
               style={{ width: '100%', borderRadius: '10px', maxWidth: '300px' }}
             />
           </Grid>
-          <Grid item xs={1}>
+          <Grid size={1}>
             <img
               src={reveilleSettingsImage}
               style={{ width: '100%', borderRadius: '10px', maxWidth: '300px' }}
@@ -80,7 +80,7 @@ function ReveilleGuide() {
         </Grid>
       </Stack>
     </Stack>
-  )
+  );
 }
 
 export default ReveilleGuide

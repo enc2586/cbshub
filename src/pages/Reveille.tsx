@@ -1,160 +1,120 @@
 import * as React from 'react'
-
-import {
-  Box,
-  Button,
-  Card,
-  Chip,
-  Grid,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  useMediaQuery,
-} from '@mui/material'
-import {
-  DoneAll as DoneAllIcon,
-  AcUnit as AcUnitIcon,
-  VpnKey as VpnKeyIcon,
-} from '@mui/icons-material'
-
-import SubjectBox from 'components/SubjectBox'
-import { Dormitory } from 'types/dormitories'
-import { ReveilleApplier, ReveilleCensored, ReveillePlayed, ReveilleQueue } from 'features/reveille'
-import { useUserData } from 'features/authentication'
-import { getDefaultDormitory } from 'features/reveille/utils/dormitory'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'react-hot-toast'
+
+import { Dormitory } from 'types/dormitories'
+import {
+  ReveilleBoard,
+  useReveilleCensored,
+  useReveilleConfig,
+  useReveillePlayed,
+  useReveilleQueue,
+} from 'features/reveille'
+import { useAuth, useUserData } from 'features/authentication'
+import { getDefaultDormitory } from 'features/reveille/utils/dormitory'
+import { applyReveille, isBanned, removeReveille } from 'features/reveille/services/reveilleDb'
+import {
+  dayShortLabel,
+  estimateDayFor,
+  getBanDueDate,
+  getDailyLimits,
+  getMaxApplies,
+  getMaxSongSeconds,
+} from 'features/reveille/utils/schedule'
+import { minuteFormat } from 'utils/datetimeFormatter'
 
 function Reveille() {
   const navigate = useNavigate()
-
+  const user = useAuth()
   const userData = useUserData()
+  const config = useReveilleConfig()
+  const queue = useReveilleQueue()
+  const played = useReveillePlayed()
+  const censored = useReveilleCensored()
+
+  const [dormitory, setDormitory] = React.useState<Dormitory>('sareum')
+  const dormitoryTouched = React.useRef(false)
+  React.useEffect(() => {
+    if (userData && !dormitoryTouched.current) setDormitory(getDefaultDormitory(userData))
+  }, [userData])
 
   React.useEffect(() => {
-    if (userData) {
-      setDormitory(getDefaultDormitory(userData))
-    }
-  }, [userData])
-  const [dormitory, setDormitory] = React.useState<Dormitory>('sareum')
+    if (queue.error) toast.error('대기열을 불러오지 못했어요. 새로고침해보세요.')
+  }, [queue.error])
 
-  const handleDormitoryChange = (_event: React.MouseEvent<HTMLElement>, newValue: Dormitory) => {
-    if (newValue !== null) {
-      setDormitory(newValue)
+  const uid = user?.uid
+  const maxApplies = getMaxApplies(uid, config)
+  const limits = React.useMemo(() => getDailyLimits(config), [config])
+  const maxSongSeconds = getMaxSongSeconds(config)
+  const canManage = Boolean(
+    userData?.authority?.some((a) => a === 'reveilleManager' || a === 'administrator'),
+  )
+
+  const handleApply = async (dorm: Dormitory, music: Parameters<typeof applyReveille>[2]) => {
+    if (!user || !userData || !config) {
+      toast.error('사용자 정보를 불러오지 못했어요. 새로고침해보세요!')
+      throw new Error('missing user data')
+    }
+    const banDueDate = isBanned(user.uid, config)
+    if (banDueDate) {
+      toast.error(minuteFormat(banDueDate) + '까지 밴으로 인해 신청이 제한됩니다')
+      throw new Error('banned')
+    }
+    const myApplies = [...queue.data.sareum, ...queue.data.chungwoon].filter(
+      (m) => m.user === user.uid,
+    ).length
+    if (myApplies >= maxApplies) {
+      toast.error(`신청 상한은 ${maxApplies}곡이에요.`)
+      throw new Error('limit')
+    }
+
+    const seconds = music.durationMs ? Math.round(music.durationMs / 1000) : undefined
+    if (maxSongSeconds && seconds && seconds > maxSongSeconds) {
+      toast.error('너무 긴 곡이에요.')
+      throw new Error('too long')
+    }
+    const day = estimateDayFor(queue.data[dorm], limits[dorm], seconds)
+    try {
+      await applyReveille(user.uid, dorm, music, userData.name)
+      toast.success(`신청 완료 · ${dayShortLabel(day)} 재생 예정`)
+    } catch (error) {
+      toast.error('신청에 실패했어요. 잠시 후 다시 시도해주세요.')
+      throw error
     }
   }
 
-  const [secondaryDataType, setSecondaryDataType] = React.useState<'played' | 'censored'>('played')
+  const handleRemove = async (dorm: Dormitory, music: { id: string }) => {
+    try {
+      await removeReveille(dorm, music.id)
+      toast.success('신청을 취소했어요')
+    } catch (error) {
+      toast.error('취소에 실패했어요')
+      throw error
+    }
+  }
 
-  const isSmScreen = useMediaQuery('(max-width:600px)')
   return (
-    <Box>
-      <Grid container spacing={2}>
-        {isSmScreen ? (
-          <Grid item xs={12}>
-            <Button
-              variant='contained'
-              color='error'
-              fullWidth
-              startIcon={<VpnKeyIcon />}
-              onClick={() => {
-                navigate('/reveille/manage')
-              }}
-            >
-              기상음악 관리 패널 열기
-            </Button>
-          </Grid>
-        ) : null}
-        <Grid item md={4} sm={6} xs={12}>
-          <SubjectBox
-            title='기상음악 신청'
-            adornment={
-              <ToggleButtonGroup
-                color='primary'
-                sx={{ height: '30px' }}
-                value={dormitory}
-                exclusive
-                onChange={handleDormitoryChange}
-              >
-                <ToggleButton value='chungwoon'>청운</ToggleButton>
-                <ToggleButton value='sareum'>사름</ToggleButton>
-              </ToggleButtonGroup>
-            }
-          >
-            <ReveilleApplier dormitory={dormitory} showEmptyResult={!isSmScreen} />
-          </SubjectBox>
-        </Grid>
-        <Grid item md={8} sm={6} xs={12}>
-          <SubjectBox
-            title='대기열'
-            adornment={
-              <ToggleButtonGroup
-                color='primary'
-                sx={{ height: '30px' }}
-                value={dormitory}
-                exclusive
-                onChange={handleDormitoryChange}
-              >
-                <ToggleButton value='chungwoon'>청운</ToggleButton>
-                <ToggleButton value='sareum'>사름</ToggleButton>
-              </ToggleButtonGroup>
-            }
-          >
-            <Box m={-2}>
-              <Grid container spacing={2}>
-                <Grid item md={6} xs={12}>
-                  <ReveilleQueue dormitory={dormitory} sx={{ height: '413px' }} />
-                </Grid>
-                <Grid item md={6} xs={12}>
-                  <Card sx={{ height: '413px' }}>
-                    <Stack direction='row' spacing={1} sx={{ m: 1 }}>
-                      <Chip
-                        label='재생된 음악'
-                        size='small'
-                        color={secondaryDataType === 'played' ? 'primary' : 'default'}
-                        icon={<DoneAllIcon />}
-                        variant='filled'
-                        onClick={() => {
-                          setSecondaryDataType('played')
-                        }}
-                      />
-                      <Chip
-                        label='검열된 음악'
-                        size='small'
-                        color={secondaryDataType === 'censored' ? 'primary' : 'default'}
-                        icon={<AcUnitIcon />}
-                        variant='filled'
-                        onClick={() => {
-                          setSecondaryDataType('censored')
-                        }}
-                      />
-                    </Stack>
-                    {secondaryDataType === 'played' ? (
-                      <ReveillePlayed dormitory={dormitory} sx={{ height: '370px' }} />
-                    ) : (
-                      <ReveilleCensored dormitory={dormitory} sx={{ height: '370px' }} />
-                    )}
-                  </Card>
-                </Grid>
-              </Grid>
-            </Box>
-          </SubjectBox>
-        </Grid>
-        {!isSmScreen ? (
-          <Grid item xs={12}>
-            <Button
-              variant='contained'
-              color='error'
-              fullWidth
-              startIcon={<VpnKeyIcon />}
-              onClick={() => {
-                navigate('/reveille/manage')
-              }}
-            >
-              기상음악 관리 패널 열기
-            </Button>
-          </Grid>
-        ) : null}
-      </Grid>
-    </Box>
+    <ReveilleBoard
+      dormitory={dormitory}
+      onDormitoryChange={(next) => {
+        dormitoryTouched.current = true
+        setDormitory(next)
+      }}
+      queues={queue.data}
+      played={played.data}
+      censored={censored.data}
+      loading={{ queue: queue.loading, played: played.loading, censored: censored.loading }}
+      limits={limits}
+      maxSongSeconds={maxSongSeconds}
+      currentUid={uid}
+      maxApplies={maxApplies}
+      banDueDate={uid ? getBanDueDate(uid, config) : null}
+      canManage={canManage}
+      onOpenManage={() => navigate('/reveille/manage')}
+      onApply={handleApply}
+      onRemove={handleRemove}
+    />
   )
 }
+
 export default Reveille

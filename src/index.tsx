@@ -3,9 +3,11 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import 'assets/global.css'
 
-import * as serviceWorkerRegistration from './serviceWorkerRegistration'
+import { registerSW } from 'virtual:pwa-register'
 
-serviceWorkerRegistration.register()
+// Replaces the old CRA service worker at the same URL and activates updates immediately,
+// so students never get stuck on a stale cached build again.
+if (import.meta.env.PROD) registerSW({ immediate: true })
 
 import { InitializeGoogleAnalytics } from 'services/analytics'
 

@@ -16,7 +16,6 @@ import EventIcon from '@mui/icons-material/Event'
 import LocalLibraryIcon from '@mui/icons-material/LocalLibrary'
 import CloudIcon from '@mui/icons-material/Cloud'
 import FmdGoodIcon from '@mui/icons-material/FmdGood'
-import BookIcon from '@mui/icons-material/Book'
 import Meal from 'components/Meal'
 import { TimeTable } from 'features/TimeTable'
 import { Forum } from '@mui/icons-material'
@@ -27,21 +26,33 @@ function Home() {
 
   return (
     <Stack spacing={2}>
-      <Box m={-2}>
+      <Box sx={{
+        m: -2
+      }}>
         <Grid container spacing={2} direction='row-reverse'>
-          <Grid item xs={12} md={4}>
+          <Grid
+            size={{
+              xs: 12,
+              md: 4
+            }}>
             <Stack spacing={2}>
               <Meal />
             </Stack>
           </Grid>
-          <Grid item xs={12} md={8}>
+          <Grid
+            size={{
+              xs: 12,
+              md: 8
+            }}>
             <Stack spacing={2}>
               <Paper sx={{ p: 2 }}>
                 <Stack spacing={2}>
                   <Typography variant='h5'>제공하는 서비스</Typography>
-                  <Box m={-2}>
+                  <Box sx={{
+                    m: -2
+                  }}>
                     <Grid container spacing={2} columns={{ xs: 1, sm: 2, md: 3 }}>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='contained'
@@ -54,7 +65,7 @@ function Home() {
                           기상음악 관리
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='contained'
@@ -67,7 +78,7 @@ function Home() {
                           개인정보처리방침
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='contained'
@@ -87,9 +98,11 @@ function Home() {
               <Paper sx={{ p: 2 }}>
                 <Stack spacing={2}>
                   <Typography variant='h5'>교내 생활 관련</Typography>
-                  <Box m={-2}>
+                  <Box sx={{
+                    m: -2
+                  }}>
                     <Grid container spacing={2} columns={{ xs: 1, sm: 2, md: 3 }}>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -103,7 +116,7 @@ function Home() {
                           학생관리시스템
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -121,7 +134,7 @@ function Home() {
                           급식 일정
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -135,7 +148,7 @@ function Home() {
                           학생시간표
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -149,7 +162,7 @@ function Home() {
                           학교 홈페이지
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -167,7 +180,7 @@ function Home() {
                           상벌점제
                         </Button>
                       </Grid>
-                      <Grid item xs={1}>
+                      <Grid size={1}>
                         <Button
                           size='large'
                           variant='outlined'
@@ -194,7 +207,7 @@ function Home() {
         </Grid>
       </Box>
     </Stack>
-  )
+  );
 }
 
 export default Home

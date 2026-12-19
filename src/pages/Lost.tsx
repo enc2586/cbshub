@@ -13,7 +13,9 @@ function Lost() {
       image={lostImage}
       imageCaption='출처: 봇치 더 록!'
       primaryAdornment={
-        <Stack direction='row' alignItems='center' spacing={1}>
+        <Stack direction='row' spacing={1} sx={{
+          alignItems: 'center'
+        }}>
           <Paper sx={{ p: 0.5 }}>
             <Typography>
               <b>{location.pathname}</b>
@@ -23,7 +25,7 @@ function Lost() {
         </Stack>
       }
     />
-  )
+  );
 }
 
 export default Lost

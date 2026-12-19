@@ -9,14 +9,11 @@ export type UserData = {
   grade: number
   classNo: number
   numberInClass: number
-  reveillesApplied: number
-  selfServiceCredential?: {
-    id: string
-    password: string
-  }
+  /** legacy field written by the old 학적 update form; see utils/studentId */
+  number?: number
   infoVersion: number
 }
 
 export type UserDataForSignUp = Omit<UserData, 'agreedTermsAt'> & { agreedTermsAt: FieldValue }
 
-export type authority = 'student' | 'teacher' | 'administrator' | 'reveilleManager'
+export type authority = 'student' | 'administrator' | 'reveilleManager'

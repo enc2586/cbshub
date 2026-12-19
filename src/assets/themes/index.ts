@@ -1,7 +1,5 @@
 import { createTheme, PaletteOptions, ThemeOptions } from '@mui/material'
 
-import { koKR } from '@mui/x-data-grid'
-import { koKR as pickerskoKR } from '@mui/x-date-pickers'
 import { koKR as corekoKR } from '@mui/material/locale'
 
 declare module '@mui/material/styles' {
@@ -67,8 +65,6 @@ const defaultTheme: ThemeOptions = {
 
 export const lightTheme = createTheme(
   defaultTheme,
-  koKR, // x-data-grid translations
-  pickerskoKR, // x-date-pickers translations
   corekoKR, // core translations
 )
 
@@ -84,7 +80,5 @@ export const darkTheme = createTheme(
       mode: 'dark',
     } as PaletteOptions,
   },
-  koKR, // x-data-grid translations
-  pickerskoKR, // x-date-pickers translations
   corekoKR, // core translations
 )

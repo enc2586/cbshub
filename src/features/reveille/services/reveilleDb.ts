@@ -18,13 +18,14 @@ export async function applyReveille(
   userName = '',
 ) {
   const reveilleQueueRef = collection(db, 'reveille', dormitory, 'queue')
-  const reveilleData = {
+  const reveilleData: Record<string, unknown> = {
     title: music.name,
     artist: music.artist,
     user: uid,
     userName: userName,
     appliedOn: serverTimestamp(),
   }
+  if (music.durationMs) reveilleData.duration = Math.round(music.durationMs / 1000)
 
   return await addDoc(reveilleQueueRef, reveilleData)
 }
