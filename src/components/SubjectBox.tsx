@@ -19,15 +19,16 @@ function SubjectBox({
           direction='row'
           sx={{
             alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
+            justifyContent: 'space-between',
+          }}
+        >
           <Typography variant='h5'>{title}</Typography>
           {adornment}
         </Stack>
         {children}
       </Stack>
     </Paper>
-  );
+  )
 }
 
 export default SubjectBox

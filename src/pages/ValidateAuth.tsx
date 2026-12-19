@@ -8,8 +8,9 @@ function ValidateAuth() {
       sx={{
         justifyContent: 'center',
         width: '100%',
-        mt: 10
-      }}>
+        mt: 10,
+      }}
+    >
       <Grid sx={{ maxWidth: '100%', width: '400px' }}>
         <Card sx={{ width: '100%' }}>
           <Grid
@@ -17,8 +18,9 @@ function ValidateAuth() {
             spacing={1}
             sx={{
               justifyContent: 'center',
-              p: 3
-            }}>
+              p: 3,
+            }}
+          >
             <Grid size={12}>
               <Typography variant='h4' align='center'>
                 권한 검증 중...
@@ -38,7 +40,7 @@ function ValidateAuth() {
         </Card>
       </Grid>
     </Grid>
-  );
+  )
 }
 
 export default ValidateAuth

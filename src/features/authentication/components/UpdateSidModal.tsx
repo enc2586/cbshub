@@ -9,12 +9,12 @@ import {
   TextField,
 } from '@mui/material'
 import { signOut } from 'firebase/auth'
-import { deleteField, doc, updateDoc } from 'firebase/firestore'
+import { doc, writeBatch } from 'firebase/firestore'
 import toast from 'react-hot-toast'
 import { db } from 'services/firestore'
 import { describeStudentId, parseStudentId } from 'utils/studentId'
 import { auth } from '../services/auth'
-import { isStudentIdTaken } from '../services/studentRecords'
+import { isStudentIdTaken, writeStudentId } from '../services/studentRecords'
 
 export default function UpdateSidModal({
   requiredInfoVer,
@@ -38,13 +38,9 @@ export default function UpdateSidModal({
         return
       }
       // The dialog unmounts by itself once the live user document has the new infoVersion.
-      await updateDoc(doc(db, 'user', uid), {
-        grade: parsed.grade,
-        classNo: parsed.classNo,
-        numberInClass: parsed.numberInClass,
-        number: deleteField(),
-        infoVersion: requiredInfoVer,
-      })
+      const batch = writeBatch(db)
+      writeStudentId(batch, doc(db, 'user', uid), uid, parsed, requiredInfoVer, 'update')
+      await batch.commit()
       toast.success('학적을 업데이트했어요')
     } catch (e) {
       console.error(e)

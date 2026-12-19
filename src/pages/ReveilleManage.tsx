@@ -43,6 +43,7 @@ import {
 } from '@mui/icons-material'
 import toast from 'react-hot-toast'
 import {
+  deleteField,
   doc,
   FieldValue,
   serverTimestamp,
@@ -67,6 +68,7 @@ import {
   scheduleQueue,
 } from 'features/reveille/utils/schedule'
 import ManagersDialog from 'features/reveille/components/ManagersDialog'
+import useUserNames from 'features/reveille/hooks/useUserNames'
 import { EmptyState, ListSkeleton } from 'features/reveille/components/QueueList'
 import { DailyLimit, QueuedMusic, ReveilleConfig } from 'features/reveille/types/reveille'
 import { db } from 'services/firestore'
@@ -141,6 +143,10 @@ function ReveilleManagement() {
   const scheduled = React.useMemo(() => scheduleQueue(queue, limit), [queue, limit])
   const nextBatch = scheduled.filter((music) => music.day === 0)
   const isAdmin = Boolean(userData?.authority.includes('administrator'))
+  const userNames = useUserNames(
+    queue.map((music) => music.user),
+    isAdmin,
+  )
 
   // Selection is tracked by document id, so live updates never shift what is selected.
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
@@ -248,6 +254,12 @@ function ReveilleManagement() {
           chungwoon: legacyCount(next.dailyLimit.chungwoon),
         },
         maxSongSeconds: next.maxSongSeconds,
+        // Prune expired bans (students no longer remove their own entry).
+        ...Object.fromEntries(
+          Object.entries(config.bannedUsers ?? {})
+            .filter(([, until]) => until.toDate() <= new Date())
+            .map(([uid]) => [`bannedUsers.${uid}`, deleteField()]),
+        ),
       })
       toast.success('설정을 업데이트했어요')
     } catch {
@@ -459,7 +471,7 @@ function ReveilleManagement() {
                             primary={musicLabel(music)}
                             secondary={[
                               music.duration ? formatDuration(music.duration) : null,
-                              isAdmin ? music.userName : null,
+                              isAdmin ? (userNames[music.user] ?? music.userName) : null,
                               appliedFormatter.format(music.appliedOn),
                             ]
                               .filter(Boolean)

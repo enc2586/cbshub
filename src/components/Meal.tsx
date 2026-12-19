@@ -98,8 +98,9 @@ function Meal() {
           direction='row'
           sx={{
             alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
+            justifyContent: 'space-between',
+          }}
+        >
           <Typography variant='h5'>급식</Typography>
 
           <Stack direction='row' spacing={1}>
@@ -117,8 +118,9 @@ function Meal() {
               direction='row'
               sx={{
                 alignItems: 'center',
-                justifyContent: 'space-between'
-              }}>
+                justifyContent: 'space-between',
+              }}
+            >
               <Typography>
                 <b>
                   {Number(targetMeal.ymd.slice(4, 6))}월 {Number(targetMeal.ymd.slice(6, 8))}일 (
@@ -130,9 +132,13 @@ function Meal() {
               {!isMealLoading ? (
                 mealShowData ? (
                   <Paper sx={{ px: 1 }} elevation={0}>
-                    <Typography sx={{
-                      fontSize: 15
-                    }}>{mealShowData.calorie} kCal</Typography>
+                    <Typography
+                      sx={{
+                        fontSize: 15,
+                      }}
+                    >
+                      {mealShowData.calorie} kCal
+                    </Typography>
                   </Paper>
                 ) : null
               ) : (
@@ -147,8 +153,9 @@ function Meal() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     width: '100%',
-                    height: '150px'
-                  }}>
+                    height: '150px',
+                  }}
+                >
                   <Typography>급식 정보가 없어요</Typography>
                 </Stack>
               ) : (
@@ -172,7 +179,7 @@ function Meal() {
         </Paper>
       </Stack>
     </Paper>
-  );
+  )
 }
 
 export default Meal

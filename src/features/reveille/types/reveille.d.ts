@@ -16,7 +16,8 @@ export type QueuedMusic = {
   title: string
   artist: string
   user: string
-  userName: string
+  /** only on songs applied before 2026-12; new requests stay anonymous */
+  userName?: string
   appliedOn: Date
   /** length in seconds; missing on songs applied before durations were stored */
   duration?: number
