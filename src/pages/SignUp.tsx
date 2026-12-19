@@ -21,13 +21,13 @@ import { auth, UserDataForSignUp } from 'features/authentication'
 import { db } from 'services/firestore'
 import * as React from 'react'
 import Divider from '@mui/material/Divider'
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { FirebaseError } from 'firebase/app'
 import { useNavigate } from 'react-router-dom'
 import PrivacyAgreement from 'components/PrivacyAgreement'
 import { getInfoVersion } from 'utils/getSidVer'
 import { describeStudentId, parseStudentId } from 'utils/studentId'
-import { isStudentIdTaken } from 'features/authentication/services/studentRecords'
+import { isStudentIdTaken, writeStudentId } from 'features/authentication/services/studentRecords'
 
 function SignUp() {
   const navigate = useNavigate()
@@ -91,18 +91,28 @@ function SignUp() {
       createdUser = (await createUserWithEmailAndPassword(auth, email, values.password)).user
 
       toast.loading('회원정보를 등록하고 있어요', { id: toastId })
+      // Profile + 학번 claim in one batch; the rules reject it if the 학번 was taken meanwhile.
+      const userRef = doc(db, 'user', createdUser.uid)
+      const batch = writeBatch(db)
+      const studentFields = writeStudentId(
+        batch,
+        userRef,
+        createdUser.uid,
+        studentId,
+        infoVersion,
+        'create',
+      )
       const newUserData: UserDataForSignUp = {
         authority: ['student'],
         name,
-        email,
-        grade: studentId.grade,
-        classNo: studentId.classNo,
-        numberInClass: studentId.numberInClass,
+        // Auth normalizes the address (lower-case); the rules compare against it.
+        email: createdUser.email ?? email,
         sex: values.sex,
         agreedTermsAt: serverTimestamp(),
-        infoVersion,
+        ...studentFields,
       }
-      await setDoc(doc(db, 'user', createdUser.uid), newUserData)
+      batch.set(userRef, newUserData)
+      await batch.commit()
 
       toast.success('가입에 성공했어요', { id: toastId })
       navigate('/')

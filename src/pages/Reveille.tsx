@@ -75,7 +75,7 @@ function Reveille() {
     }
     const day = estimateDayFor(queue.data[dorm], limits[dorm], seconds)
     try {
-      await applyReveille(user.uid, dorm, music, userData.name)
+      await applyReveille(user.uid, dorm, music)
       toast.success(`신청 완료 · ${dayShortLabel(day)} 재생 예정`)
     } catch (error) {
       toast.error('신청에 실패했어요. 잠시 후 다시 시도해주세요.')

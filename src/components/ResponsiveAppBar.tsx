@@ -68,9 +68,12 @@ function ResponsiveAppBar({
             onClick={() => navigate('/')}
             sx={{ display: { xs: 'none', md: 'flex' }, mr: 1 }}
           >
-            <Stack direction='row' sx={{
-              alignItems: 'center'
-            }}>
+            <Stack
+              direction='row'
+              sx={{
+                alignItems: 'center',
+              }}
+            >
               <DirectionsRunSharpIcon sx={{ mr: 1, color: 'white' }} />
               {/* <Typography
                 variant='h6'
@@ -140,9 +143,13 @@ function ResponsiveAppBar({
                     handleCloseNavMenu()
                   }}
                 >
-                  <Typography sx={{
-                    textAlign: 'center'
-                  }}>{title}</Typography>
+                  <Typography
+                    sx={{
+                      textAlign: 'center',
+                    }}
+                  >
+                    {title}
+                  </Typography>
                 </MenuItem>
               ))}
             </Menu>
@@ -164,9 +171,12 @@ function ResponsiveAppBar({
             }}
           >
             <Button disableRipple onClick={() => navigate('/')} sx={{ mr: 1 }}>
-              <Stack direction='row' sx={{
-                alignItems: 'center'
-              }}>
+              <Stack
+                direction='row'
+                sx={{
+                  alignItems: 'center',
+                }}
+              >
                 <DirectionsRunSharpIcon sx={{ mr: 1, color: 'white' }} />
                 {/* <Typography
                   variant='h6'
@@ -255,9 +265,13 @@ function ResponsiveAppBar({
                 <ListItemIcon>
                   <LogoutIcon fontSize='small' />
                 </ListItemIcon>
-                <Typography sx={{
-                  textAlign: 'center'
-                }}>로그아웃</Typography>
+                <Typography
+                  sx={{
+                    textAlign: 'center',
+                  }}
+                >
+                  로그아웃
+                </Typography>
               </MenuItem>
               {/* <MenuItem
                 onClick={() => {
@@ -278,15 +292,19 @@ function ResponsiveAppBar({
                 <ListItemIcon>
                   <Brightness6Icon fontSize='small' />
                 </ListItemIcon>
-                <Typography sx={{
-                  textAlign: 'center'
-                }}>다크 모드</Typography>
+                <Typography
+                  sx={{
+                    textAlign: 'center',
+                  }}
+                >
+                  다크 모드
+                </Typography>
               </MenuItem>
             </Menu>
           </Box>
         </Toolbar>
       </Container>
     </AppBar>
-  );
+  )
 }
 export default ResponsiveAppBar

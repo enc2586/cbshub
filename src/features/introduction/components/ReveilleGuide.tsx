@@ -80,7 +80,7 @@ function ReveilleGuide() {
         </Grid>
       </Stack>
     </Stack>
-  );
+  )
 }
 
 export default ReveilleGuide

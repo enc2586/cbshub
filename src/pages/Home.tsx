@@ -26,15 +26,18 @@ function Home() {
 
   return (
     <Stack spacing={2}>
-      <Box sx={{
-        m: -2
-      }}>
+      <Box
+        sx={{
+          m: -2,
+        }}
+      >
         <Grid container spacing={2} direction='row-reverse'>
           <Grid
             size={{
               xs: 12,
-              md: 4
-            }}>
+              md: 4,
+            }}
+          >
             <Stack spacing={2}>
               <Meal />
             </Stack>
@@ -42,15 +45,18 @@ function Home() {
           <Grid
             size={{
               xs: 12,
-              md: 8
-            }}>
+              md: 8,
+            }}
+          >
             <Stack spacing={2}>
               <Paper sx={{ p: 2 }}>
                 <Stack spacing={2}>
                   <Typography variant='h5'>제공하는 서비스</Typography>
-                  <Box sx={{
-                    m: -2
-                  }}>
+                  <Box
+                    sx={{
+                      m: -2,
+                    }}
+                  >
                     <Grid container spacing={2} columns={{ xs: 1, sm: 2, md: 3 }}>
                       <Grid size={1}>
                         <Button
@@ -98,9 +104,11 @@ function Home() {
               <Paper sx={{ p: 2 }}>
                 <Stack spacing={2}>
                   <Typography variant='h5'>교내 생활 관련</Typography>
-                  <Box sx={{
-                    m: -2
-                  }}>
+                  <Box
+                    sx={{
+                      m: -2,
+                    }}
+                  >
                     <Grid container spacing={2} columns={{ xs: 1, sm: 2, md: 3 }}>
                       <Grid size={1}>
                         <Button
@@ -207,7 +215,7 @@ function Home() {
         </Grid>
       </Box>
     </Stack>
-  );
+  )
 }
 
 export default Home

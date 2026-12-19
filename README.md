@@ -47,14 +47,27 @@ REACT_APP_measurementId=...
 
 > 2026년 12월부터 Last.fm API가 유료(Pro) 계정에서만 동작하게 되어, 음악 검색을 키가 필요 없는 [iTunes Search API](https://performance-partners.apple.com/search-api)로 바꿨습니다. Last.fm 키는 더 이상 필요하지 않습니다.
 
+## Firestore 보안 규칙
+
+규칙은 `firestore.rules`에 있습니다. 배포:
+
+```bash
+npx firebase-tools deploy --only firestore:rules --project cbshub-development   # 먼저 테스트 프로젝트
+npx firebase-tools deploy --only firestore:rules --project cbshub-76d52         # 운영
+```
+
+- 학생은 자기 회원정보만 읽고, 학번 관련 필드만 고칠 수 있습니다. 권한(`authority`)은 관리자만 `reveilleManager`를 주고 뺄 수 있습니다.
+- 중복 학번 검사는 `studentIds/{학년도}_{학번}` 문서로 합니다. 가입·학적 수정 때 회원정보와 같은 batch로 만들어집니다.
+- 대기열 신청은 본인 uid로만, 밴 기간이 아닐 때만 가능합니다. 신청자 이름은 저장하지 않습니다.
+
 ## Scripts
 
-| 명령 | 설명 |
-| --- | --- |
-| `npm run dev` | 개발 서버 (http://localhost:3000) |
-| `npm run build` | 타입 체크 후 `build/`에 프로덕션 빌드 (Cloudflare Pages 출력 폴더 그대로) |
-| `npm test` | 단위·컴포넌트 테스트 (Vitest) |
-| `npm run lint` | ESLint |
+| 명령               | 설명                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`      | 개발 서버 (http://localhost:3000)                                                                                          |
+| `npm run build`    | 타입 체크 후 `build/`에 프로덕션 빌드 (Cloudflare Pages 출력 폴더 그대로)                                                  |
+| `npm test`         | 단위·컴포넌트 테스트 (Vitest)                                                                                              |
+| `npm run lint`     | ESLint                                                                                                                     |
 | `npm run dev:test` | 테스트용 Firebase 프로젝트(cbshub-development)에 붙여 개발 서버 실행. `.env.devproject.local`에 그 프로젝트의 웹 설정 필요 |
 
 Vite + React 19 + MUI 9 + Firebase로 구성되어 있습니다.

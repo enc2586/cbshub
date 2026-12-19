@@ -29,12 +29,19 @@ function ErrorWindow({
             spacing={1}
             sx={{
               alignItems: 'center',
-              width: 'inherit'
-            }}>
+              width: 'inherit',
+            }}
+          >
             <img src={image} style={{ width: '100%', maxWidth: '700px', borderRadius: '10px' }} />
-            {imageCaption ? <Typography sx={{
-              color: 'text.secondary'
-            }}>{imageCaption}</Typography> : null}
+            {imageCaption ? (
+              <Typography
+                sx={{
+                  color: 'text.secondary',
+                }}
+              >
+                {imageCaption}
+              </Typography>
+            ) : null}
           </Stack>
         ) : null}
         {secondaryAdornment}
@@ -46,7 +53,7 @@ function ErrorWindow({
         </Stack>
       </Stack>
     </Paper>
-  );
+  )
 }
 
 export default ErrorWindow
