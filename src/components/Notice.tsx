@@ -17,8 +17,8 @@ import { Campaign as CampaignIcon } from '@mui/icons-material'
 import store from 'store2'
 import { CONTACT_EMAIL } from 'data/contact'
 
-// Bumped when the privacy policy change was added, so people who closed it see it again.
-const NOTICE_ID = 'notice-2026-12-music-search-v2'
+// Bumped whenever a section is added (privacy policy, handover), so people who closed it see it again.
+const NOTICE_ID = 'notice-2026-12-music-search-v3'
 // Shown for two weeks after the fix ships.
 const NOTICE_UNTIL = new Date('2027-01-03T00:00:00+09:00')
 
@@ -97,6 +97,14 @@ export function NoticeContent() {
           <li>계정을 지키려면 그 전에 한 번 로그인하면 됩니다.</li>
           <li>오른쪽 위 프로필 → 내 정보에서 회원정보를 고치거나 직접 탈퇴할 수 있습니다.</li>
         </Box>
+      </Section>
+
+      <Section title='운영 이관'>
+        CBSHUB의 인프라와 관리 권한을 이어받아 운영하고 싶은 분은{' '}
+        <Link href={`mailto:${CONTACT_EMAIL}`} sx={{ fontWeight: 700, wordBreak: 'break-all' }}>
+          {CONTACT_EMAIL}
+        </Link>
+        로 이메일 부탁드립니다.
       </Section>
 
       <Section title='문의'>
