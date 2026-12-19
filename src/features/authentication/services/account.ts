@@ -1,3 +1,4 @@
+import { FirebaseError } from 'firebase/app'
 import {
   deleteUser,
   EmailAuthProvider,
@@ -23,6 +24,16 @@ import { UserData } from '../types/userData'
 import { isStudentIdTaken, studentIdClaimRef } from './studentRecords'
 
 export class StudentIdTakenError extends Error {}
+
+/** User-facing message for a failed reauthentication / password change. */
+export const authErrorMessage = (error: unknown) => {
+  const code = error instanceof FirebaseError ? error.code : ''
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential')
+    return '비밀번호가 맞지 않아요.'
+  if (code === 'auth/too-many-requests') return '시도가 너무 많아요. 잠시 후 다시 해주세요.'
+  if (code === 'auth/weak-password') return '새 비밀번호가 너무 약해요.'
+  return '처리하지 못했어요. 잠시 후 다시 시도해주세요.'
+}
 
 /** Sensitive actions (password change, withdrawal) need a fresh sign-in. */
 export async function reauthenticate(user: User, password: string) {

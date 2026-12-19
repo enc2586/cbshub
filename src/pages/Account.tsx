@@ -15,13 +15,13 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { FirebaseError } from 'firebase/app'
 import { User } from 'firebase/auth'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { CONTACT_EMAIL } from 'data/contact'
 import { auth, useAuth, useUserData, UserData } from 'features/authentication'
 import {
+  authErrorMessage,
   changePassword,
   deleteAccount,
   reauthenticate,
@@ -34,15 +34,6 @@ import {
   parseStudentId,
   PERMANENT_STUDENT_ID,
 } from 'utils/studentId'
-
-const authErrorMessage = (error: unknown) => {
-  const code = error instanceof FirebaseError ? error.code : ''
-  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential')
-    return '비밀번호가 맞지 않아요.'
-  if (code === 'auth/too-many-requests') return '시도가 너무 많아요. 잠시 후 다시 해주세요.'
-  if (code === 'auth/weak-password') return '새 비밀번호가 너무 약해요.'
-  return '처리하지 못했어요. 잠시 후 다시 시도해주세요.'
-}
 
 const formatDate = (value?: string) =>
   value
@@ -97,7 +88,12 @@ function ProfileForm({ user, userData }: { user: User; userData: UserData }) {
 
   return (
     <Section title='회원정보'>
-      <TextField label='이메일' value={user.email ?? ''} disabled helperText='이메일은 바꿀 수 없어요.' />
+      <TextField
+        label='이메일'
+        value={user.email ?? ''}
+        disabled
+        helperText='이메일은 바꿀 수 없어요.'
+      />
       <Stack direction='row' spacing={1} sx={{ alignItems: 'flex-start' }}>
         <TextField
           sx={{ flex: 1, minWidth: 0 }}
