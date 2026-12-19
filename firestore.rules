@@ -1,0 +1,147 @@
+rules_version = '2';
+
+// CBSHUB Firestore rules.
+// Server-side jobs (Admin SDK, e.g. the meal bot) bypass these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return get(/databases/$(database)/documents/user/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && 'administrator' in me().authority;
+    }
+
+    function isManager() {
+      return signedIn() && me().authority.hasAny(['reveilleManager', 'administrator']);
+    }
+
+    // studentIds/{infoVersion}_{학번} — one claim per 학번 per school year.
+    function claimId(data) {
+      return string(data.infoVersion) + '_' + string(data.grade) + string(data.classNo)
+        + (data.numberInClass < 10 ? '0' : '') + string(data.numberInClass);
+    }
+
+    function claimedByMe(data) {
+      let path = /databases/$(database)/documents/studentIds/$(claimId(data));
+      return existsAfter(path) && getAfter(path).data.uid == request.auth.uid;
+    }
+
+    function isPermanentId(data) {
+      return data.grade == 9 && data.classNo == 9 && data.numberInClass == 99;
+    }
+
+    // ---- users -------------------------------------------------------------------------------
+    match /user/{userId} {
+      // Own profile; managers need the list for the manager dialog / student picker.
+      allow get: if signedIn() && (request.auth.uid == userId || isManager());
+      allow list: if isManager();
+
+      // Sign-up: plain student account whose 학번 was claimed in the same batch.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(
+          ['authority', 'agreedTermsAt', 'email', 'name', 'sex', 'grade', 'classNo',
+           'numberInClass', 'infoVersion'])
+        && request.resource.data.authority == ['student']
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.agreedTermsAt == request.time
+        && claimedByMe(request.resource.data);
+
+      // Yearly 학적 update by the owner: only 학번 fields, backed by a fresh claim.
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['grade', 'classNo', 'numberInClass', 'number', 'infoVersion'])
+        && !('number' in request.resource.data)
+        && (isPermanentId(request.resource.data) == false)
+        && claimedByMe(request.resource.data);
+
+      // Managers hand the reveilleManager role to others or take it away — nothing else,
+      // and never from themselves.
+      allow update: if isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['authority'])
+        && request.resource.data.authority.removeAll(['reveilleManager'])
+          == resource.data.authority.removeAll(['reveilleManager'])
+        && !(userId == request.auth.uid
+          && 'reveilleManager' in resource.data.authority
+          && !('reveilleManager' in request.resource.data.authority));
+
+      allow delete: if false;
+    }
+
+    // Duplicate-학번 check: anyone may look up one claim (it only holds a uid); nobody lists.
+    match /studentIds/{claim} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ---- reveille ----------------------------------------------------------------------------
+    match /reveille/configuration {
+      allow read: if signedIn();
+      allow write: if isManager();
+    }
+
+    match /reveille/{dormitory}/queue/{id} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && dormitory in ['sareum', 'chungwoon']
+        && request.resource.data.keys().hasOnly(['title', 'artist', 'user', 'appliedOn', 'duration'])
+        && request.resource.data.user == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.artist is string
+        && request.resource.data.artist.size() > 0
+        && request.resource.data.artist.size() <= 200
+        && request.resource.data.appliedOn == request.time
+        && (!('duration' in request.resource.data)
+          || (request.resource.data.duration is int
+            && request.resource.data.duration > 0
+            && request.resource.data.duration <= 36000))
+        && notBanned();
+
+      // Students cancel their own request; managers process the queue.
+      allow delete: if signedIn() && (resource.data.user == request.auth.uid || isManager());
+      allow update: if false;
+    }
+
+    function notBanned() {
+      let banned = get(/databases/$(database)/documents/reveille/configuration).data.bannedUsers;
+      return !(request.auth.uid in banned) || banned[request.auth.uid] < request.time;
+    }
+
+    match /reveille/{dormitory}/{history}/{id} {
+      allow read: if signedIn() && history in ['played', 'censored'];
+      allow create, delete: if isManager() && history in ['played', 'censored'];
+      allow update: if false;
+    }
+
+    // ---- other -------------------------------------------------------------------------------
+    // Home page meal widget (written by a server job).
+    match /meal/{day} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Everything else — including the retired workflow/books data — is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

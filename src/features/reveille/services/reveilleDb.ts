@@ -1,58 +1,30 @@
-import {
-  doc,
-  serverTimestamp,
-  collection,
-  addDoc,
-  updateDoc,
-  deleteField,
-  deleteDoc,
-} from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { db } from 'services/firestore'
 import { Dormitory } from 'types/dormitories'
 import { ReveilleConfig, SearchedMusic } from '../types/reveille'
+import { getBanDueDate } from '../utils/schedule'
 
-export async function applyReveille(
-  uid: string,
-  dormitory: Dormitory,
-  music: SearchedMusic,
-  userName = '',
-) {
-  const reveilleQueueRef = collection(db, 'reveille', dormitory, 'queue')
+/**
+ * Applies a song. The applicant's name is no longer copied onto the queue item: requests are
+ * anonymous to other students, and administrators look the name up from `user` instead.
+ */
+export async function applyReveille(uid: string, dormitory: Dormitory, music: SearchedMusic) {
   const reveilleData: Record<string, unknown> = {
     title: music.name,
     artist: music.artist,
     user: uid,
-    userName: userName,
     appliedOn: serverTimestamp(),
   }
   if (music.durationMs) reveilleData.duration = Math.round(music.durationMs / 1000)
 
-  return await addDoc(reveilleQueueRef, reveilleData)
+  return addDoc(collection(db, 'reveille', dormitory, 'queue'), reveilleData)
 }
 
 export async function removeReveille(dormitory: Dormitory, id: string) {
-  const targetRef = doc(db, 'reveille', dormitory, 'queue', id)
-  return deleteDoc(targetRef)
+  return deleteDoc(doc(db, 'reveille', dormitory, 'queue', id))
 }
 
+/** Ban due date if still active. Expired entries are pruned by managers when saving settings. */
 export function isBanned(uid: string, reveilleConfig: ReveilleConfig): Date | false {
-  if (Object.keys(reveilleConfig.bannedUsers).includes(uid)) {
-    const dueDate = reveilleConfig.bannedUsers[uid].toDate()
-
-    if (dueDate > new Date()) {
-      return dueDate
-    } else {
-      unban(uid)
-      return false
-    }
-  } else {
-    return false
-  }
-}
-
-async function unban(uid: string) {
-  const reveilleConfigRef = doc(db, 'reveille', 'configuration')
-  await updateDoc(reveilleConfigRef, {
-    ['bannedUsers.' + uid]: deleteField(),
-  })
+  return getBanDueDate(uid, reveilleConfig) ?? false
 }
