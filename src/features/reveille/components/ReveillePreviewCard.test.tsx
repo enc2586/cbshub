@@ -38,7 +38,7 @@ describe('ReveillePreviewCard', () => {
     expect(screen.queryByText('노래 9')).not.toBeInTheDocument()
     expect(screen.queryByText('노래 10')).not.toBeInTheDocument()
 
-    expect(screen.getByText(/상위 8곡 미리보기/)).toBeInTheDocument()
+    expect(screen.queryByText(/매일 07:00 재생/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: '청운' }))
     expect(onDormitoryChange).toHaveBeenCalledWith('chungwoon')

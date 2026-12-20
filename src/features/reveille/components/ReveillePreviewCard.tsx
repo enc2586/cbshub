@@ -23,13 +23,12 @@ import { Dormitory } from 'types/dormitories'
 import { DailyLimit, QueuedMusic } from '../types/reveille'
 import {
   dayLabel,
-  describeLimit,
   formatDuration,
   groupByDay,
   groupSummary,
   scheduleQueue,
 } from '../utils/schedule'
-import DormitoryToggle, { dormitoryFullNames } from './DormitoryToggle'
+import DormitoryToggle from './DormitoryToggle'
 import { EmptyState, ListSkeleton } from './QueueList'
 
 export const HOME_QUEUE_PREVIEW_LIMIT = 8
@@ -106,9 +105,6 @@ function ReveillePreviewCard({
 }: ReveillePreviewCardProps) {
   const previewItems = items.slice(0, HOME_QUEUE_PREVIEW_LIMIT)
   const truncated = previewItems.length >= HOME_QUEUE_PREVIEW_LIMIT
-  const subtitle = limit
-    ? `${dormitoryFullNames[dormitory]} · 하루 ${describeLimit(limit)} 기준 · 매일 07:00 재생`
-    : `${dormitoryFullNames[dormitory]} · 매일 07:00 재생 · 상위 ${HOME_QUEUE_PREVIEW_LIMIT}곡 미리보기`
 
   let body: React.ReactNode
   if (loading) {
@@ -202,9 +198,6 @@ function ReveillePreviewCard({
           </Stack>
           <DormitoryToggle value={dormitory} onChange={onDormitoryChange} />
         </Stack>
-        <Typography variant='caption' sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
-          {subtitle}
-        </Typography>
       </Box>
 
       {body}

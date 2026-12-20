@@ -9,10 +9,8 @@ import {
   Home as HomeIcon,
   LibraryMusic as LibraryMusicIcon,
   ListAlt as ListAltIcon,
-  Login as LoginIcon,
   ManageAccounts as ManageAccountsIcon,
   OpenInNew as OpenInNewIcon,
-  PersonAdd as PersonAddIcon,
   Restaurant as RestaurantIcon,
   School as SchoolIcon,
 } from '@mui/icons-material'
@@ -111,124 +109,68 @@ function Home() {
 
       <Grid size={{ xs: 12, md: 5 }} sx={{ minWidth: 0 }}>
         <Stack spacing={2}>
-          <Paper sx={{ p: 2.5, borderRadius: 3 }}>
-            <Stack spacing={2}>
-              {user && userData ? (
-                <>
-                  <Stack
-                    direction='row'
-                    spacing={1}
-                    sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
-                  >
-                    <Box>
-                      <Typography variant='h6'>{userData.name}님</Typography>
-                      <Typography variant='caption' sx={{ color: 'text.secondary' }}>
-                        {userSummary}
-                      </Typography>
-                    </Box>
-                    {canManage && (
-                      <Chip label='관리자' size='small' color='error' variant='outlined' />
-                    )}
-                  </Stack>
-
-                  <Button
-                    size='large'
-                    variant='contained'
-                    fullWidth
-                    startIcon={<LibraryMusicIcon />}
-                    onClick={() => navigate('/reveille')}
-                  >
-                    기상음악 신청하기
-                  </Button>
-
-                  {canManage && (
-                    <Button
-                      variant='outlined'
-                      color='error'
-                      fullWidth
-                      startIcon={<AdminPanelSettingsIcon />}
-                      onClick={() => navigate('/reveille/manage')}
-                    >
-                      기상음악 관리 패널
-                    </Button>
-                  )}
-
-                  <Stack direction='row' spacing={1}>
-                    <Button
-                      variant='outlined'
-                      fullWidth
-                      startIcon={<ManageAccountsIcon />}
-                      onClick={() => navigate('/account')}
-                    >
-                      내 정보
-                    </Button>
-                    <Button
-                      variant='outlined'
-                      fullWidth
-                      startIcon={<AutoStoriesIcon />}
-                      onClick={() => navigate('/introduction')}
-                    >
-                      서비스 소개
-                    </Button>
-                  </Stack>
-                </>
-              ) : (
-                <>
+          {user && userData && (
+            <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+              <Stack spacing={2}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
+                >
                   <Box>
-                    <Typography variant='h6'>기상음악 신청</Typography>
-                    <Typography variant='body2' sx={{ color: 'text.secondary', mt: 0.5 }}>
-                      사름·청운학사 기상음악을 검색하고 신청하세요. 매일 07:00에 재생돼요.
+                    <Typography variant='h6'>{userData.name}님</Typography>
+                    <Typography variant='caption' sx={{ color: 'text.secondary' }}>
+                      {userSummary}
                     </Typography>
                   </Box>
-
-                  {user === null ? (
-                    <Button
-                      size='large'
-                      variant='contained'
-                      fullWidth
-                      startIcon={<LoginIcon />}
-                      onClick={() =>
-                        navigate('/signin', { state: { from: { pathname: '/reveille' } } })
-                      }
-                    >
-                      로그인하고 신청하기
-                    </Button>
-                  ) : (
-                    <Button
-                      size='large'
-                      variant='contained'
-                      fullWidth
-                      startIcon={<LibraryMusicIcon />}
-                      onClick={() => navigate('/reveille')}
-                    >
-                      기상음악 바로가기
-                    </Button>
+                  {canManage && (
+                    <Chip label='관리자' size='small' color='error' variant='outlined' />
                   )}
+                </Stack>
 
-                  <Stack direction='row' spacing={1}>
-                    {user === null && (
-                      <Button
-                        variant='outlined'
-                        fullWidth
-                        startIcon={<PersonAddIcon />}
-                        onClick={() => navigate('/signup')}
-                      >
-                        회원가입
-                      </Button>
-                    )}
-                    <Button
-                      variant='outlined'
-                      fullWidth
-                      startIcon={<AutoStoriesIcon />}
-                      onClick={() => navigate('/introduction')}
-                    >
-                      서비스 소개
-                    </Button>
-                  </Stack>
-                </>
-              )}
-            </Stack>
-          </Paper>
+                <Button
+                  size='large'
+                  variant='contained'
+                  fullWidth
+                  startIcon={<LibraryMusicIcon />}
+                  onClick={() => navigate('/reveille')}
+                >
+                  기상음악 신청하기
+                </Button>
+
+                {canManage && (
+                  <Button
+                    variant='outlined'
+                    color='error'
+                    fullWidth
+                    startIcon={<AdminPanelSettingsIcon />}
+                    onClick={() => navigate('/reveille/manage')}
+                  >
+                    기상음악 관리 패널
+                  </Button>
+                )}
+
+                <Stack direction='row' spacing={1}>
+                  <Button
+                    variant='outlined'
+                    fullWidth
+                    startIcon={<ManageAccountsIcon />}
+                    onClick={() => navigate('/account')}
+                  >
+                    내 정보
+                  </Button>
+                  <Button
+                    variant='outlined'
+                    fullWidth
+                    startIcon={<AutoStoriesIcon />}
+                    onClick={() => navigate('/introduction')}
+                  >
+                    서비스 소개
+                  </Button>
+                </Stack>
+              </Stack>
+            </Paper>
+          )}
 
           <Paper sx={{ p: 2.5, borderRadius: 3 }}>
             <Stack spacing={1.5}>
@@ -256,7 +198,12 @@ function Home() {
                     >
                       <Stack direction='row' spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
                         {link.icon}
-                        <Typography component='span' variant='body2' noWrap sx={{ fontWeight: 600 }}>
+                        <Typography
+                          component='span'
+                          variant='body2'
+                          noWrap
+                          sx={{ fontWeight: 600 }}
+                        >
                           {link.label}
                         </Typography>
                       </Stack>
