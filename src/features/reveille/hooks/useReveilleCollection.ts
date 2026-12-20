@@ -32,6 +32,7 @@ export function useReveilleCollection<T>(
     dateFields,
     max,
     sinceDays,
+    enabled = true,
   }: {
     orderField: string
     direction: 'asc' | 'desc'
@@ -39,6 +40,7 @@ export function useReveilleCollection<T>(
     max?: number
     /** only documents whose `orderField` is within the last N days */
     sinceDays?: number
+    enabled?: boolean
   },
 ): CollectionState<T> {
   const [state, setState] = React.useState<CollectionState<T>>({
@@ -48,6 +50,7 @@ export function useReveilleCollection<T>(
   })
 
   React.useEffect(() => {
+    if (!enabled) return
     const pending = new Set<Dormitory>(dormitories)
     const unsubscribes = dormitories.map((dormitory) => {
       const constraints: QueryConstraint[] = [orderBy(orderField, direction)]
@@ -78,7 +81,7 @@ export function useReveilleCollection<T>(
     })
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, orderField, direction, max, sinceDays])
+  }, [name, orderField, direction, max, sinceDays, enabled])
 
   return state
 }

@@ -108,7 +108,14 @@ service cloud.firestore {
     }
 
     match /reveille/{dormitory}/queue/{id} {
-      allow read: if signedIn();
+      // Signed-in students read the full queue; guests may preview up to 8 songs per dormitory
+      // on the home page.
+      allow get: if signedIn();
+      allow list: if signedIn()
+        || (dormitory in ['sareum', 'chungwoon']
+          && request.query.limit is int
+          && request.query.limit > 0
+          && request.query.limit <= 8);
 
       allow create: if signedIn()
         && dormitory in ['sareum', 'chungwoon']

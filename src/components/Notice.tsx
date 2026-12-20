@@ -99,16 +99,9 @@ export function NoticeContent() {
         </Box>
       </Section>
 
-      <Section title='운영 이관'>
-        CBSHUB의 인프라와 관리 권한을 이어받아 운영하고 싶은 분은{' '}
-        <Link href={`mailto:${CONTACT_EMAIL}`} sx={{ fontWeight: 700, wordBreak: 'break-all' }}>
-          {CONTACT_EMAIL}
-        </Link>
-        로 이메일 부탁드립니다.
-      </Section>
-
-      <Section title='문의'>
-        문제가 생기면 언제든{' '}
+      <Section title='운영 이관 및 문의'>
+        CBSHUB의 인프라와 관리 권한을 이어받아 운영하고 싶은 분이나, 이용 중 문제가 생긴 경우
+        언제든{' '}
         <Link href={`mailto:${CONTACT_EMAIL}`} sx={{ fontWeight: 700, wordBreak: 'break-all' }}>
           {CONTACT_EMAIL}
         </Link>
