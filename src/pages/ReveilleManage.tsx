@@ -66,6 +66,7 @@ import {
   groupSummary,
   parseDuration,
   scheduleQueue,
+  ScheduledMusic,
 } from 'features/reveille/utils/schedule'
 import ManagersDialog from 'features/reveille/components/ManagersDialog'
 import useUserNames from 'features/reveille/hooks/useUserNames'
@@ -93,8 +94,14 @@ const musicLabel = (music: QueuedMusic) => `${music.title} · ${music.artist}`
 const musicLine = (music: QueuedMusic) =>
   music.duration ? `${musicLabel(music)} (${formatDuration(music.duration)})` : musicLabel(music)
 
+/** Firestore allows at most 500 writes per batch; each moved item takes two (set + delete). */
+const MAX_BATCH_WRITES = 500
+const ITEMS_PER_BATCH = Math.floor((MAX_BATCH_WRITES - 1) / 2)
+
 /**
- * Moves the given queue items to `played` (or `censored`) in one batch.
+ * Moves the given queue items to `played` (or `censored`), split into batches under Firestore's
+ * 500-write limit. Each item's set + delete stay in the same batch, so no song is ever duplicated
+ * or lost; the ban update rides on the last batch so it applies only once every song has moved.
  * (The old per-user `reveillesApplied` decrement is gone: nothing read it, it was never
  * incremented, and it made the whole batch fail when an applicant's account was deleted.)
  */
@@ -105,20 +112,40 @@ async function moveQueueItems(
   extra: Record<string, unknown>,
   banUntil?: Date,
 ) {
-  const batch = writeBatch(db)
-  for (const item of items) {
-    const { id, ...data } = item
-    batch.set(doc(db, 'reveille', dormitory, target, id), { ...data, ...extra })
-    batch.delete(doc(db, 'reveille', dormitory, 'queue', id))
+  const chunks: QueuedMusic[][] = []
+  for (let i = 0; i < items.length; i += ITEMS_PER_BATCH) {
+    chunks.push(items.slice(i, i + ITEMS_PER_BATCH))
   }
-  if (banUntil) {
-    const updateData: { [k: string]: FieldValue | Timestamp } = {}
-    for (const user of new Set(items.map((item) => item.user))) {
-      updateData['bannedUsers.' + user] = Timestamp.fromDate(banUntil)
+  if (chunks.length === 0) chunks.push([])
+
+  for (const [index, chunk] of chunks.entries()) {
+    const batch = writeBatch(db)
+    for (const item of chunk) {
+      batch.set(doc(db, 'reveille', dormitory, target, item.id), {
+        ...toStoredMusic(item),
+        ...extra,
+      })
+      batch.delete(doc(db, 'reveille', dormitory, 'queue', item.id))
     }
-    batch.update(doc(db, 'reveille', 'configuration'), updateData)
+    if (banUntil && index === chunks.length - 1) {
+      const updateData: { [k: string]: FieldValue | Timestamp } = {}
+      for (const user of new Set(items.map((item) => item.user))) {
+        updateData['bannedUsers.' + user] = Timestamp.fromDate(banUntil)
+      }
+      batch.update(doc(db, 'reveille', 'configuration'), updateData)
+    }
+    await batch.commit()
   }
-  await batch.commit()
+}
+
+/**
+ * Drops the document id and the client-only `ScheduledMusic` fields (`position`, `day`) the queue
+ * list adds, so only real song data is saved to `played` / `censored`.
+ */
+const toStoredMusic = (item: QueuedMusic | ScheduledMusic): Omit<QueuedMusic, 'id'> => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { id, position, day, ...data } = item as ScheduledMusic
+  return data
 }
 
 function ReveilleManagement() {
@@ -784,8 +811,13 @@ function SettingsDialog({
   const [maxOn, setMaxOn] = React.useState(false)
   const [maxText, setMaxText] = React.useState(formatDuration(DEFAULT_MAX_SONG_SECONDS))
 
+  // Fill the form only when the dialog opens. Live config snapshots arriving while it is open
+  // must not wipe what the manager is typing.
+  const wasOpen = React.useRef(false)
   React.useEffect(() => {
-    if (!open) return
+    const justOpened = open && !wasOpen.current
+    wasOpen.current = open
+    if (!justOpened) return
     const current = getDailyLimits(config)
     const max = getMaxSongSeconds(config)
     setMaxApplies(config.maxReveilleApplies.default)
@@ -892,7 +924,8 @@ function SettingsDialog({
                 error={!maxValid}
                 placeholder='6:00'
                 sx={{ width: 96 }}
-                slotProps={{ htmlInput: { inputMode: 'numeric', 'aria-label': '곡 길이 상한' } }}
+                // `numeric` keypads on phones have no ':' key, so keep the text keyboard.
+                slotProps={{ htmlInput: { inputMode: 'text', 'aria-label': '곡 길이 상한' } }}
               />
               <Typography variant='body2' sx={{ color: maxOn ? 'text.primary' : 'text.disabled' }}>
                 보다 긴 곡은 신청 불가

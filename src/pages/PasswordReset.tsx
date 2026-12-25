@@ -26,7 +26,7 @@ function PasswordReset() {
   const handleConfirmClick = async () => {
     const passwordResetToastId = toast.loading('이메일 보내는 중...')
     try {
-      sendPasswordResetEmail(auth, email)
+      await sendPasswordResetEmail(auth, email)
     } catch (error) {
       console.error(error)
       toast.error('알 수 없는 에러가 발생했어요', { id: passwordResetToastId })

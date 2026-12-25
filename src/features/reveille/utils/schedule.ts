@@ -150,10 +150,15 @@ export const formatDuration = (seconds: number) => {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
 }
 
-/** Parses "3:45", "3분 45초", "225" (seconds) → seconds, or null when invalid. */
+/**
+ * Parses "3:45", "1:00:00" (H:MM:SS, as `formatDuration` prints for an hour or more),
+ * "3분 45초" → seconds, or null when invalid.
+ */
 export const parseDuration = (input: string): number | null => {
   const text = input.trim()
   if (text === '') return null
+  const hms = text.match(/^(\d{1,2}):([0-5]\d):([0-5]\d)$/)
+  if (hms) return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3])
   const colon = text.match(/^(\d{1,2}):([0-5]\d)$/)
   if (colon) return Number(colon[1]) * 60 + Number(colon[2])
   const korean = text.match(/^(?:(\d{1,2})\s*분)?\s*(?:(\d{1,2})\s*초)?$/)
