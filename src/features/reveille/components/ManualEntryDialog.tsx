@@ -92,7 +92,8 @@ function ManualEntryDialog({ open, initialTitle = '', onSubmit, onClose }: Props
               helperText={touched && !lengthValid ? '분:초 형식으로 입력해주세요 (예: 3:45)' : ' '}
               fullWidth
               variant='outlined'
-              slotProps={{ htmlInput: { maxLength: 8, inputMode: 'numeric' } }}
+              // `numeric` keypads on phones have no ':' key, so keep the text keyboard.
+              slotProps={{ htmlInput: { maxLength: 8, inputMode: 'text' } }}
             />
           </Stack>
         </DialogContent>

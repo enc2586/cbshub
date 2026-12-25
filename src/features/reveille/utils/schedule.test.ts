@@ -126,6 +126,19 @@ describe('durations', () => {
     expect(parseDuration('3:7')).toBeNull()
     expect(parseDuration('abc')).toBeNull()
   })
+  it('parses H:MM:SS', () => {
+    expect(parseDuration('1:00:00')).toBe(3600)
+    expect(parseDuration('1:02:05')).toBe(3725)
+    expect(parseDuration(' 0:07:00 ')).toBe(420)
+    expect(parseDuration('1:60:00')).toBeNull()
+    expect(parseDuration('1:00:7')).toBeNull()
+    expect(parseDuration('1:00:00:00')).toBeNull()
+  })
+  it('round-trips formatDuration', () => {
+    for (const seconds of [0, 5, 59, 60, 225, 420, 599, 3599, 3600, 3725, 7199, 36000]) {
+      expect(parseDuration(formatDuration(seconds))).toBe(seconds)
+    }
+  })
   it('totals, counting unknowns separately', () => {
     expect(totalDuration([{ duration: 100 }, {}, { duration: 50 }])).toEqual({
       seconds: 150,
