@@ -31,6 +31,11 @@ if (!project || !token) {
   console.error('usage: GOOGLE_ACCESS_TOKEN=... node delete-inactive-accounts.mjs <projectId> [--apply]')
   process.exit(2)
 }
+// NaN would make the comparison below always false, i.e. switch the limit off.
+if (!(maxShare >= 0 && maxShare <= 1)) {
+  console.error(`MAX_DELETE_SHARE must be a number from 0 to 1, got "${process.env.MAX_DELETE_SHARE}"`)
+  process.exit(2)
+}
 
 const headers = {
   Authorization: `Bearer ${token}`,
@@ -58,7 +63,7 @@ const cutoff = Date.UTC(kstNow.getUTCFullYear() - 1, kstNow.getUTCMonth(), 1) - 
 const accounts = []
 let pageToken = ''
 do {
-  const page = await call(`${identity}/accounts:batchGet?maxResults=1000${pageToken && `&nextPageToken=${pageToken}`}`)
+  const page = await call(`${identity}/accounts:batchGet?maxResults=1000${pageToken && `&nextPageToken=${encodeURIComponent(pageToken)}`}`)
   accounts.push(...(page.users ?? []))
   pageToken = page.nextPageToken ?? ''
 } while (pageToken)
@@ -66,8 +71,10 @@ do {
 const profiles = new Map()
 pageToken = ''
 do {
-  const mask = ['authority', 'grade', 'classNo', 'numberInClass'].map((f) => `mask.fieldPaths=${f}`).join('&')
-  const page = await call(`${firestore}/user?pageSize=300&${mask}${pageToken && `&pageToken=${pageToken}`}`)
+  const mask = ['authority', 'grade', 'classNo', 'numberInClass', 'number']
+    .map((f) => `mask.fieldPaths=${f}`)
+    .join('&')
+  const page = await call(`${firestore}/user?pageSize=300&${mask}${pageToken && `&pageToken=${encodeURIComponent(pageToken)}`}`)
   for (const d of page.documents ?? []) profiles.set(d.name.split('/').pop(), d.fields ?? {})
   pageToken = page.nextPageToken ?? ''
 } while (pageToken)
@@ -82,7 +89,9 @@ const isKept = (profile) => {
   if (!profile) return false
   const authority = profile.authority?.arrayValue?.values?.map((v) => v.stringValue) ?? []
   if (authority.includes('administrator')) return true
-  return int(profile.grade) === 9 && int(profile.classNo) === 9 && int(profile.numberInClass) === 99
+  // Older profiles keep the number in class in `number` (see src/utils/studentId.ts).
+  const numbers = [int(profile.number), int(profile.numberInClass)]
+  return int(profile.grade) === 9 && int(profile.classNo) === 9 && numbers.includes(99)
 }
 
 const inactive = accounts.filter((a) => lastActive(a) < cutoff)
@@ -123,23 +132,42 @@ const docIds = async (collection, field, uid, parent = root) => {
   return rows.filter((r) => r.document).map((r) => r.document.name)
 }
 
-let deleted = 0
-for (const account of targets) {
-  const uid = account.localId
+const MAX_WRITES = 500 // Firestore's limit per commit
+
+async function deleteAccount(uid) {
   const names = [
     ...(await docIds('studentIds', 'uid', uid)),
     ...(await docIds('queue', 'user', uid, `${root}/reveille/sareum`)),
     ...(await docIds('queue', 'user', uid, `${root}/reveille/chungwoon`)),
   ]
   const writes = names.map((name) => ({ delete: name }))
-  if (profiles.has(uid)) writes.push({ delete: `${root}/user/${uid}` })
   if (banned.has(uid))
     writes.push({
       update: { name: `${root}/reveille/configuration`, fields: {} },
       updateMask: { fieldPaths: [`bannedUsers.\`${uid}\``] },
     })
-  if (writes.length) await call(`${firestore}:commit`, { method: 'POST', body: JSON.stringify({ writes }) })
+  if (profiles.has(uid)) writes.push({ delete: `${root}/user/${uid}` })
+  // The profile and then the sign-in account go last: if anything fails before that, the account
+  // is still there and the next run picks it up again.
+  for (let i = 0; i < writes.length; i += MAX_WRITES)
+    await call(`${firestore}:commit`, {
+      method: 'POST',
+      body: JSON.stringify({ writes: writes.slice(i, i + MAX_WRITES) }),
+    })
   await call(`${identity}/accounts:delete`, { method: 'POST', body: JSON.stringify({ localId: uid }) })
-  deleted++
 }
-console.log(`deleted ${deleted} accounts`)
+
+let deleted = 0
+let failed = 0
+for (const { localId: uid } of targets) {
+  try {
+    await deleteAccount(uid)
+    deleted++
+  } catch (error) {
+    failed++
+    console.error(`failed to delete ${uid}: ${error.message}`)
+  }
+}
+console.log(`deleted ${deleted} accounts, failed ${failed}`)
+// Keep the workflow run red so failures are noticed.
+if (failed) process.exitCode = 1
