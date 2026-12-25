@@ -3,17 +3,12 @@ import useUserData from './hooks/useUserData'
 import useStudents from './hooks/useStudents'
 export { useAuth, useUserData, useStudents }
 
-import { authority, UserData } from './types/userData'
-export type { authority, UserData }
+import type { authority, UserData, UserDataForSignUp } from './types/userData'
+export type { authority, UserData, UserDataForSignUp }
 
 import AuthRequired from './components/AuthRequired'
-import LoginToContinueButton from './components/LoginToContinueButton'
-export { AuthRequired, LoginToContinueButton }
+export { AuthRequired }
 
 // TODO: 나중에 꼭 없앨 것!
 import { auth } from './services/auth'
 export { auth }
-
-// eslint-disable-next-line no-duplicate-imports
-import { UserDataForSignUp } from './types/userData'
-export type { UserDataForSignUp }
