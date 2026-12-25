@@ -20,8 +20,6 @@
       "components/*": ["./src/components/*"],
       "data/*": ["./src/data/*"],
       "features/*": ["./src/features/*"],
-      "images/*": ["./src/images/*"],
-      "lib/*": ["./src/lib/*"],
       "pages/*": ["./src/pages/*"],
       "services/*": ["./src/services/*"],
       "types/*": ["./src/types/*"],

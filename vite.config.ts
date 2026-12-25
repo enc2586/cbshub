@@ -24,6 +24,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff2}'],
+        globIgnores: ['**/node_modules/**/*', 'icons/**', 'google*.html'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/__/, /\/[^/?]+\.[^/]+$/],
@@ -41,12 +42,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)/ },
-            // @mui/x-* (DataGrid) is only used by the lazy book manager page, so it is left out
-            // of this group and gets split into its own on-demand chunk.
-            { name: 'mui', test: /node_modules[\\/](@mui[\\/](?!x-)|@emotion)/ },
+            { name: 'mui', test: /node_modules[\\/](@mui|@emotion)/ },
           ],
         },
       },
