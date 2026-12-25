@@ -21,15 +21,36 @@ service cloud.firestore {
       return signedIn() && me().authority.hasAny(['reveilleManager', 'administrator']);
     }
 
-    // studentIds/{infoVersion}_{학번} — one claim per 학번 per school year.
-    function claimId(data) {
-      return string(data.infoVersion) + '_' + string(data.grade) + string(data.classNo)
-        + (data.numberInClass < 10 ? '0' : '') + string(data.numberInClass);
+    // Number in class; the legacy `number` field wins when present (see utils/studentId.ts).
+    function numberInClassOf(data) {
+      return data.get('number', data.get('numberInClass', 0));
     }
 
+    // studentIds/{infoVersion}_{학번} — one claim per 학번 per school year.
+    function claimId(data) {
+      return string(data.get('infoVersion', 0)) + '_'
+        + string(data.get('grade', 0)) + string(data.get('classNo', 0))
+        + (numberInClassOf(data) < 10 ? '0' : '') + string(numberInClassOf(data));
+    }
+
+    // Whether, once the whole batch is applied, the claim for this profile's 학번 is mine.
     function claimedByMe(data) {
       let path = /databases/$(database)/documents/studentIds/$(claimId(data));
       return existsAfter(path) && getAfter(path).data.uid == request.auth.uid;
+    }
+
+    // School year in KST, starting in March — same as getInfoVersion() in the app.
+    function currentInfoVersion() {
+      let now = request.time + duration.value(9, 'h');
+      return now.month() < 3 ? now.year() - 1 : now.year();
+    }
+
+    // Same limits as parseStudentId() in utils/studentId.ts; change both together.
+    function validStudentId(data) {
+      return data.grade is int && data.grade >= 1 && data.grade <= 3
+        && data.classNo is int && data.classNo >= 1 && data.classNo <= 3
+        && data.numberInClass is int && data.numberInClass >= 1 && data.numberInClass <= 20
+        && data.infoVersion == currentInfoVersion();
     }
 
     function validName(name) {
@@ -37,7 +58,7 @@ service cloud.firestore {
     }
 
     function isPermanentId(data) {
-      return data.grade == 9 && data.classNo == 9 && data.numberInClass == 99;
+      return data.grade == 9 && data.classNo == 9 && numberInClassOf(data) == 99;
     }
 
     // ---- users -------------------------------------------------------------------------------
@@ -55,11 +76,15 @@ service cloud.firestore {
         && request.resource.data.authority == ['student']
         && request.resource.data.email == request.auth.token.email
         && validName(request.resource.data.name)
+        && request.resource.data.sex is bool
         && request.resource.data.agreedTermsAt == request.time
+        && isPermanentId(request.resource.data) == false
+        && validStudentId(request.resource.data)
         && claimedByMe(request.resource.data);
 
       // Owner edits from the 내 정보 page and the yearly 학적 update: name, sex and 학번 only.
-      // A changed 학번 must be backed by a claim written in the same batch.
+      // A changed 학번 must be backed by a claim written in the same batch, and this year's old
+      // claim must be released with it. The legacy `number` field can only be removed.
       allow update: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -67,10 +92,14 @@ service cloud.firestore {
         && validName(request.resource.data.name)
         && request.resource.data.sex is bool
         && (!request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['grade', 'classNo', 'numberInClass', 'infoVersion'])
+              .hasAny(['grade', 'classNo', 'numberInClass', 'number', 'infoVersion'])
           || (!('number' in request.resource.data)
             && isPermanentId(request.resource.data) == false
-            && claimedByMe(request.resource.data)));
+            && validStudentId(request.resource.data)
+            && claimedByMe(request.resource.data)
+            && (resource.data.get('infoVersion', 0) != request.resource.data.infoVersion
+              || claimId(resource.data) == claimId(request.resource.data)
+              || !claimedByMe(resource.data))));
 
       // Managers hand the reveilleManager role to others or take it away — nothing else,
       // and never from themselves.
@@ -82,10 +111,14 @@ service cloud.firestore {
           && 'reveilleManager' in resource.data.authority
           && !('reveilleManager' in request.resource.data.authority));
 
-      // Withdrawal from the 내 정보 page. Site administrators cannot remove themselves.
+      // Withdrawal from the 내 정보 page. Site administrators cannot remove themselves. The claim
+      // goes in the same batch, so re-creating the profile cannot pile up claims. A half-finished
+      // sign-up has no profile (resource is null); its withdrawal must still go through.
       allow delete: if signedIn()
         && request.auth.uid == userId
-        && !('administrator' in resource.data.authority);
+        && (resource == null
+          || (!('administrator' in resource.data.authority)
+            && !claimedByMe(resource.data)));
     }
 
     // Duplicate-학번 check: anyone may look up one claim (it only holds a uid). Listing is limited
@@ -93,12 +126,22 @@ service cloud.firestore {
     match /studentIds/{claim} {
       allow get: if true;
       allow list: if signedIn() && resource.data.uid == request.auth.uid;
-      allow create: if signedIn()
+      // Only for the 학번 on your own profile as of the end of the batch, so nobody can reserve
+      // other 학번. Writing a claim you already hold again is fine; taking someone else's is not.
+      allow create: if validClaim(claim);
+      allow update: if validClaim(claim) && resource.data.uid == request.auth.uid;
+      // Owner first: no profile read, and it works for accounts that have no profile.
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
+    function validClaim(claim) {
+      let profile = /databases/$(database)/documents/user/$(request.auth.uid);
+      return signedIn()
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.createdAt == request.time;
-      allow update: if false;
-      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        && request.resource.data.createdAt == request.time
+        && existsAfter(profile)
+        && claimId(getAfter(profile).data) == claim;
     }
 
     // ---- reveille ----------------------------------------------------------------------------
